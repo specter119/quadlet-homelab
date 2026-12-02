@@ -1,0 +1,13 @@
+[Unit]
+Description=Install or refresh Mistral Vibe in the Magpie volume
+{{#unless (command_success "uname -r | grep -qi wsl")}}
+Wants=podman-user-wait-network-online.service
+After=podman-user-wait-network-online.service
+{{/unless}}
+Requires=magpie-data-volume.service
+After=magpie-data-volume.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bash %h/.local/share/magpie-mistral-vibe/ensure-mistral-vibe.sh

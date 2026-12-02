@@ -100,7 +100,14 @@ phoenix = '~/.config'
 depends = ["traefik"]
 
 [magpie.files]
-magpie = '~/.config'
+'magpie/config' = '~/.config'
+# Mistral Vibe 的 oneshot unit 与安装脚本整体 opt-in（见 docs/magpie.md）：
+# 两个目录都镜像各自的 XDG 根（源目录层级与目标一致），config/ 含模板所以要显式 type。
+'magpie/mistral-vibe/config' = { target = '~/.config', type = 'template', if = 'magpie.install_mistral_vibe' }
+'magpie/mistral-vibe/share' = { target = '~/.local/share', type = 'symbolic', if = 'magpie.install_mistral_vibe' }
+
+[magpie.variables.magpie]
+install_mistral_vibe = true
 
 [deepseek-harness]
 depends = ["traefik"]
