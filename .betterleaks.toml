@@ -12,5 +12,15 @@ matchesAny(attributes["path"], [
 
 '''
 
+# `.dotter/secrets/<svc>.conf` 只声明 secret 的 **类型与参数**（`hex:16`、`fixed:`、
+# `computed:`），真实值由 `.dotter/pre_deploy.sh` 生成，不进 git。generic-password
+# 规则按 `password:` key 前缀命中这些占位符，属于误报，这里按 schema 语法排除。
+filter = '''
+matchesAny(finding["secret"], [
+  `^hex:[0-9]+$`,
+  `^(?:fixed|computed):.*$`,
+])
+'''
+
 [extend]
 useDefault = true
