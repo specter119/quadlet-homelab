@@ -9,7 +9,7 @@ Base docs: [`docs/quadlet.md`](quadlet.md), [`docs/secrets.md`](secrets.md), [`d
 
 ## 偏离默认模板
 
-- **镜像**：`docker.io/treeverse/lakefs:latest` + `Pull=newer`（滚动 tag，与 Superset 之外的业务栈一致）。
+- **镜像**：`docker.io/treeverse/lakefs:latest` + `Pull=newer`（滚动 tag，升级会自动跑 schema 迁移，降级不安全）。
 - **首次初始化必须手工完成**：`lakefs setup` 会在元数据库写入初始 admin 用户，但 lakeFS 1.88 的 `LAKEFS_INSTALLATION_USER_NAME` / `LAKEFS_INSTALLATION_ACCESS_KEY_ID` / `LAKEFS_INSTALLATION_SECRET_ACCESS_KEY` **不会**在 `lakefs run` 时自动创建 admin 用户（实测 `setup_lakefs` 仍返回 `state: not_initialized`，用安装变量里的凭据访问 API 返回 401）。因此不建 `lakefs-setup` oneshot，改为浏览器首次访问时初始化，见下文。
 - **Schema 迁移自动执行**：`lakefs run` 启动时会跑 `Migrator.Migrate`（`pkg/api/controller.go`），不需要单独的 `lakefs migrate up` 单元。
 - **健康检查用 `/api/v1/healthcheck`**（返回 204），不是 `/_health`。镜像内只有 `wget`，没有 `curl`。
