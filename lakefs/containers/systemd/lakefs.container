@@ -1,0 +1,67 @@
+[Unit]
+Description=lakeFS Data Lake Management (server)
+PartOf=lakefs.target
+Requires=postgres.service lakefs-initdb.service silo.service lakefs-s3-init.service
+After=postgres.service lakefs-initdb.service silo.service lakefs-s3-init.service
+
+{{#if (command_success "uname -r | grep -qi wsl")}}
+[Quadlet]
+DefaultDependencies=false
+
+{{/if}}
+[Service]
+Restart=always
+
+[Container]
+Image=docker.io/treeverse/lakefs:latest
+Pull=newer
+Network=lakefs.network
+Network=traefik.network
+NetworkAlias=lakefs
+
+# --- Database (shared postgres) ---
+Environment=LAKEFS_DATABASE_TYPE=postgres
+Secret=lakefs-database-url,type=env,target=LAKEFS_DATABASE_POSTGRES_CONNECTION_STRING
+# lakeFS 要求固定长度（32 字节）的 AES key，hex:16 即 32 个字符
+Secret=lakefs-encrypt-secret-key,type=env,target=LAKEFS_AUTH_ENCRYPT_SECRET_KEY
+
+# --- Blockstore (shared silo, S3 path-style) ---
+Environment=LAKEFS_BLOCKSTORE_TYPE=s3
+Environment=LAKEFS_BLOCKSTORE_S3_ENDPOINT=http://silo:9000
+Environment=LAKEFS_BLOCKSTORE_S3_FORCE_PATH_STYLE=true
+Environment=LAKEFS_BLOCKSTORE_S3_REGION=us-east-1
+Secret=lakefs-s3-access-key,type=env,target=LAKEFS_BLOCKSTORE_S3_CREDENTIALS_ACCESS_KEY_ID
+Secret=lakefs-s3-secret-key,type=env,target=LAKEFS_BLOCKSTORE_S3_CREDENTIALS_SECRET_ACCESS_KEY
+
+Environment=LAKEFS_LOGGING_LEVEL=INFO
+
+# 镜像里没有 curl，只有 wget；/api/v1/healthcheck 返回 204
+HealthCmd=wget -q --spider http://127.0.0.1:8000/api/v1/healthcheck
+Notify=healthy
+HealthInterval=15s
+HealthTimeout=5s
+HealthRetries=5
+HealthStartPeriod=20s
+
+# Dozzle group
+Label=dev.dozzle.group=quadlet
+
+# Traefik labels
+Label=traefik.enable=true
+Label=traefik.docker.network=systemd-traefik
+
+# HTTP -> HTTPS redirect
+Label=traefik.http.routers.lakefs-http.entrypoints=http
+Label=traefik.http.routers.lakefs-http.rule=Host(`lakefs.{{domain}}`)
+Label=traefik.http.routers.lakefs-http.middlewares=redir-https@file
+Label=traefik.http.routers.lakefs-http.service=noop@internal
+
+# HTTPS route
+Label=traefik.http.routers.lakefs-https.entrypoints=https
+Label=traefik.http.routers.lakefs-https.rule=Host(`lakefs.{{domain}}`)
+Label=traefik.http.routers.lakefs-https.tls=true
+Label=traefik.http.routers.lakefs-https.middlewares=compress@file
+Label=traefik.http.services.lakefs.loadbalancer.server.port=8000
+
+[Install]
+WantedBy=lakefs.target

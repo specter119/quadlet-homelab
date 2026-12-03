@@ -132,3 +132,15 @@ raft = '~/.config'
 # 上游 release mirror 的 tag（每个版本一个 commit）。镜像（含 bootstrap SQL）都由它决定，
 # 改动后需重跑 raft-prepare.service。
 raft_source_tag = "v1.21.23-source.1"
+
+[lakefs]
+depends = ["traefik", "postgres", "silo"]
+
+[lakefs.files]
+lakefs = '~/.config'
+
+[mlflow]
+depends = ["traefik", "postgres", "silo"]
+
+[mlflow.files]
+mlflow = '~/.config'
