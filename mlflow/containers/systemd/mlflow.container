@@ -41,8 +41,9 @@ Secret=mlflow-s3-secret-key,type=env,target=AWS_SECRET_ACCESS_KEY
 # --- Host header allowlist（不用 "*"） ---
 Environment=MLFLOW_SERVER_ALLOWED_HOSTS=mlflow.{{domain}},mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1:5000
 
-# 镜像里没有 curl/wget，只能用 python 探针；/health 返回 "OK"
-HealthCmd=python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/health',timeout=3).status==200 else 1)"
+# 镜像里没有 curl/wget，只能用 python 探针；/health 返回 "OK"。
+# URL 走 argv 而不是写进代码：Quadlet 会把内层引号转义成 \"，sh 解析时报 Unterminated quoted string。
+HealthCmd=python3 -c "import sys, urllib.request as u; u.urlopen(sys.argv[1], timeout=3)" http://127.0.0.1:5000/health
 Notify=healthy
 HealthInterval=15s
 HealthTimeout=10s
