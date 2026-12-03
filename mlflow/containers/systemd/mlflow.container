@@ -1,0 +1,73 @@
+[Unit]
+Description=MLflow Tracking Server
+PartOf=mlflow.target
+Requires=postgres.service mlflow-initdb.service silo.service mlflow-s3-init.service
+After=postgres.service mlflow-initdb.service silo.service mlflow-s3-init.service
+
+{{#if (command_success "uname -r | grep -qi wsl")}}
+[Quadlet]
+DefaultDependencies=false
+
+{{/if}}
+[Service]
+Restart=always
+
+[Container]
+# -full 变体带 psycopg2 / boto3（后端 store 与 S3 artifact 都需要）；见 docs/mlflow.md
+Image=ghcr.io/mlflow/mlflow:latest-full
+Pull=newer
+Network=mlflow.network
+Network=traefik.network
+NetworkAlias=mlflow
+
+# 镜像无 ENTRYPOINT（Cmd=python3），必须显式给 Exec；所有选项都从上面的环境变量读取
+Exec=mlflow server
+
+# --- Backend store (shared postgres) ---
+Secret=mlflow-database-url,type=env,target=MLFLOW_BACKEND_STORE_URI
+Environment=MLFLOW_HOST=0.0.0.0
+Environment=MLFLOW_PORT=5000
+
+# --- Artifacts (shared silo, S3) ---
+Environment=MLFLOW_SERVE_ARTIFACTS=true
+Environment=MLFLOW_ARTIFACTS_DESTINATION=s3://mlflow/
+Environment=MLFLOW_S3_ENDPOINT_URL=http://silo:9000
+Environment=AWS_DEFAULT_REGION=us-east-1
+# MLflow 用 boto3 的 addressing_style 控制 path-style；AWS_S3_FORCE_PATH_STYLE 不被读取
+Environment=MLFLOW_BOTO_CLIENT_ADDRESSING_STYLE=path
+Secret=mlflow-s3-access-key,type=env,target=AWS_ACCESS_KEY_ID
+Secret=mlflow-s3-secret-key,type=env,target=AWS_SECRET_ACCESS_KEY
+
+# --- Host header allowlist（不用 "*"） ---
+Environment=MLFLOW_SERVER_ALLOWED_HOSTS=mlflow.{{domain}},mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1:5000
+
+# 镜像里没有 curl/wget，只能用 python 探针；/health 返回 "OK"
+HealthCmd=python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/health',timeout=3).status==200 else 1)"
+Notify=healthy
+HealthInterval=15s
+HealthTimeout=10s
+HealthRetries=5
+HealthStartPeriod=30s
+
+# Dozzle group
+Label=dev.dozzle.group=quadlet
+
+# Traefik labels
+Label=traefik.enable=true
+Label=traefik.docker.network=systemd-traefik
+
+# HTTP -> HTTPS redirect
+Label=traefik.http.routers.mlflow-http.entrypoints=http
+Label=traefik.http.routers.mlflow-http.rule=Host(`mlflow.{{domain}}`)
+Label=traefik.http.routers.mlflow-http.middlewares=redir-https@file
+Label=traefik.http.routers.mlflow-http.service=noop@internal
+
+# HTTPS route
+Label=traefik.http.routers.mlflow-https.entrypoints=https
+Label=traefik.http.routers.mlflow-https.rule=Host(`mlflow.{{domain}}`)
+Label=traefik.http.routers.mlflow-https.tls=true
+Label=traefik.http.routers.mlflow-https.middlewares=compress@file
+Label=traefik.http.services.mlflow.loadbalancer.server.port=5000
+
+[Install]
+WantedBy=mlflow.target

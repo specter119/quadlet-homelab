@@ -1,0 +1,30 @@
+[Unit]
+Description=Initialize MLflow PostgreSQL database and user
+After=postgres.service
+Requires=postgres.service
+
+{{#if (command_success "uname -r | grep -qi wsl")}}
+[Quadlet]
+DefaultDependencies=false
+
+{{/if}}
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=2s
+
+[Container]
+Image=docker.io/postgres:17-alpine
+Network=mlflow.network
+
+Secret=postgres-password,type=env,target=PGPASSWORD
+Secret=mlflow-db-password,type=env,target=MLFLOW_DB_PASSWORD
+
+Exec=sh -c "psql -h postgres -U postgres -tc \"SELECT 1 FROM pg_roles WHERE rolname='mlflow'\" | grep -q 1 || psql -h postgres -U postgres -c \"CREATE USER mlflow WITH PASSWORD '$MLFLOW_DB_PASSWORD'\"; psql -h postgres -U postgres -tc \"SELECT 1 FROM pg_database WHERE datname='mlflow'\" | grep -q 1 || psql -h postgres -U postgres -c \"CREATE DATABASE mlflow OWNER mlflow\""
+
+# Dozzle group
+Label=dev.dozzle.group=quadlet
+
+[Install]
+WantedBy=mlflow.target
