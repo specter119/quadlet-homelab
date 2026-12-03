@@ -45,14 +45,14 @@ additional_dependencies = [
 
 [[repos]]
 repo = "https://github.com/igorshubovych/markdownlint-cli"
-rev = "v0.50.0"
+rev = "v0.50.1"
 
 [[repos.hooks]]
 id = "markdownlint"
 
 [[repos]]
 repo = "https://github.com/betterleaks/betterleaks"
-rev = "v2.0.0-rc.9"
+rev = "v2.0.0-rc.16"
 hooks = [
     # Betterleaks v2 only reads a config named on the command line, so the stock entry is
     # repeated with `--config` to keep the SOPS allowlist in .betterleaks.toml.
