@@ -21,16 +21,6 @@
 
 - `MAGPIE_PUBLIC_URL=https://magpie.<domain>` 只影响 UI 中展示和可复制的地址，不覆盖 Library 自动登记的 MCP 地址（由 `MAGPIE_ADDR` 推导，每次插件加载都会重写）；外部应用直接填上面那行里的 HTTPS MCP 地址和 Bearer key。
 
-## 容器内的 Agent CLI（Mistral Vibe）
-
-Vibe 位于命名卷 `/config` 中：只要卷还在，重启就不受影响；卷是空的（首次部署、`podman volume rm`）时 magpie 就扫不到它。`magpie-mistral-vibe.service`（oneshot）在 `magpie.service` 之前把安装补上。
-
-- `Wants=` 而非 `Requires=`：失败只让 magpie 少一个 Agent，不阻断启动。
-- `RemainAfterExit=yes`：每次开机只跑一次，`restart magpie.service` 不会重跑；手工重跑用 `systemctl --user restart magpie-mistral-vibe.service`。
-- `uv tool` 的输出目录不在镜像 `PATH` 里，容器要补 `/config/bin`，否则 Magpie 扫不到。
-
-整套由 Dotter 变量 `magpie.install_mistral_vibe`（默认 `true`）控制：设为 `false` 时，unit 和容器里补的那几行一并撤掉，等同于完全不启用。
-
 ## 记忆插件（Nowledge Mem）
 
 可选：用 `@magpie-community/gateway-nowledge-mem` 对接 [Nowledge Mem](nowledge-mem.md)（召回 + 采集）。以下仅针对模型请求，`/mcp` 不经过这些钩子。

@@ -2,12 +2,6 @@
 Description=Magpie AI Agent Model Manager
 After=traefik.service
 Wants=traefik.service
-# Mistral Vibe 是 opt-in（magpie.install_mistral_vibe，见 docs/magpie.md）：
-# 它装在卷里，先由 oneshot 装/升级好，magpie 才扫得到它。
-{{#if magpie.install_mistral_vibe}}
-Wants=magpie-mistral-vibe.service
-After=magpie-mistral-vibe.service
-{{/if}}
 
 {{#if (command_success "uname -r | grep -qi wsl")}}
 [Quadlet]
@@ -31,11 +25,6 @@ Volume=%E/magpie:/config/magpie:Z
 # HTTPS call (plugin market list, bun download, models.dev) fails TLS verify.
 # Reuse the host's updated CA bundle for the files SSL_CERT_FILE points at.
 Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro,Z
-{{#if magpie.install_mistral_vibe}}
-# uv tool binaries live in /config/bin (XDG_DATA_HOME=/config/data), outside the
-# image's PATH; magpie only detects Mistral Vibe when `vibe` is on PATH.
-Environment=PATH=/config/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-{{/if}}
 Environment=MAGPIE_ADDR=0.0.0.0:3425
 # Only changes the addresses the UI shows and copies (plugin MCP URLs etc.);
 # the gateway still binds and registers plugins on MAGPIE_ADDR.
