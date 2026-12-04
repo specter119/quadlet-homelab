@@ -1,0 +1,5 @@
+[Unit]
+Description=Feast Application Stack
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,13 @@
+---
+project: features
+provider: local
+registry:
+  registry_type: file
+  path: s3://features/feast/registry.db
+  cache_ttl_seconds: 60
+offline_store:
+  type: duckdb
+online_store:
+  type: sqlite
+  path: /tmp/online_store.db
+entity_key_serialization_version: 3
