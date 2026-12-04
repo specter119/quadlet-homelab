@@ -23,38 +23,13 @@ Base docs: [`docs/quadlet.md`](quadlet.md), [`docs/secrets.md`](secrets.md), [`d
 - 容器内访问 silo 一律写 `http://silo:9000`（`feast.network` 与 silo 的业务子网互通）；不要写 `localhost`。
 - 写入 registry 的是**执行 `feast apply` 的客户端**，不是 UI。也就是说 registry 的 S3 endpoint 由客户端环境决定，见下文「客户端约定」。
 
-## 每日备份
+## 备份
 
-`feast-backup.container`（oneshot）+ `feast-backup.timer`（每天 03:00，`Persistent=true`，`RandomizedDelaySec=10m`）用 silo 镜像里的 `mcli` 把 bucket 镜像到宿主 OneDrive 同步目录：
+`features` bucket 的每日备份**不在本仓库**：它不需要服务本身就能运行，目标路径又是本机私有目录，所以迁到 dotfiles 仓库的 `feast-backup` package（机器本地，真实目标路径写在那边的 `local.toml`）。
 
-```sh
-mcli alias set src http://silo:9000 "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY"
-mcli mirror --overwrite --remove src/features /backup/features
-```
+本仓库只提供它依赖的东西，改名即断备份：`feast.network`（`systemd-feast`）、`silo.service`、`feast-s3-init.service`、secret `feast-s3-access-key` / `feast-s3-secret-key`。
 
-- **单元本身不启用**：`feast-backup.container` 没有 `[Install]`（由 timer 拉起）。timer 需要手动 `systemctl --user enable --now feast-backup.timer`；`Persistent=true` 会把停机期间错过的一次补跑。
-
-- **目标目录是 dotter 变量**：`[feast.variables.feast] backup_dir`，默认空串；真实值写在 `.dotter/local.toml` 的 `[variables.feast]`。`backup_dir` 为空时 `.dotter/global.toml` 的 `if` 条件让 dotter 跳过这两个单元，没有 OneDrive 的机器完全不受影响。
-
-- **`--remove` 会传播删除**：bucket 里删掉的 registry 对象，本地下一次镜像也会删。历史层是 OneDrive 的回收站 / 版本历史，不是脚本自己保存的世代。
-
-- **含空格的路径不用 `Volume=`**：Quadlet 由 `Volume=` 生成的 `RequiresMountsFor=` 会把含空格路径按空格拆成多条（`systemd-analyze verify` 报 `path is not absolute`）。所以宿主目录用整条引号的 `PodmanArgs=--mount "type=bind,source=...,destination=/backup"`，并在 `[Unit]` 里用带引号的 `RequiresMountsFor="{{feast.backup_dir}}"` 显式给出正确的 mount 依赖。
-
-- **恢复**：同一个 `mcli mirror` 反向跑即可，但 endpoint 必须与写入时一致 —— registry 的 `FileSource` 里存的是绝对 `s3_endpoint_override`（实测 `http://silo:9000` 会原样写进 registry），换域名/端口会让 offline store 指向旧地址：
-
-  silo 容器里没有挂备份目录，所以用一次性容器反向镜像（先 `systemctl --user start feast-s3-init.service` 建好 bucket 与凭据）：
-
-  ```sh
-  podman run --rm --network systemd-feast \
-    --secret feast-s3-access-key,type=env,target=AWS_ACCESS_KEY_ID \
-    --secret feast-s3-secret-key,type=env,target=AWS_SECRET_ACCESS_KEY \
-    --mount "type=bind,source=<backup_dir>,destination=/backup,ro" \
-    --entrypoint /bin/sh docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z -c '
-      mcli alias set dst http://silo:9000 "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" &&
-      mcli mirror --overwrite /backup/features dst/features'
-  ```
-
-  只恢复 registry 而不恢复数据文件时，`feast apply` 重新生成 registry 更干净。
+恢复时 endpoint 必须与写入时一致（`http://silo:9000`）：registry 里存的是绝对 `s3_endpoint_override`，换地址会让 offline store 指向旧 endpoint。恢复命令见 dotfiles 仓库的 README。
 
 ## 客户端约定
 

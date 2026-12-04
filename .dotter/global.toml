@@ -148,19 +148,3 @@ feast = '~/.config'
 [feast.files.'feast/feast']
 target = '~/.config/feast'
 type = 'template'
-
-# 备份单元只在配置了 backup_dir 的机器上部署；值为空时 dotter 跳过该文件。
-[feast.files.'feast/containers/systemd/feast-backup.container']
-target = '~/.config/containers/systemd/feast-backup.container'
-type = 'template'
-if = "feast.backup_dir"
-
-[feast.files.'feast/systemd/user/feast-backup.timer']
-target = '~/.config/systemd/user/feast-backup.timer'
-type = 'template'
-if = "feast.backup_dir"
-
-[feast.variables.feast]
-# 本机 OneDrive 同步目录（备份目标）；真实值放在 .dotter/local.toml 的 [variables.feast]。
-# 路径通常含空格，备份单元用整条引号的 PodmanArgs=--mount 挂载，见 docs/feast.md。
-backup_dir = ""
