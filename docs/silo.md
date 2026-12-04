@@ -1,6 +1,6 @@
 # Silo
 
-共享 S3 兼容对象存储（MinIO 社区分支），供 Langfuse / Omnivore / Plane / Raft 使用，替代各服务自带的 MinIO 实例。
+共享 S3 兼容对象存储（MinIO 社区分支），供 Langfuse / Omnivore / Plane / Raft / MLflow / Feast 使用，替代各服务自带的 MinIO 实例。
 
 Base docs: [`docs/quadlet.md`](quadlet.md), [`docs/secrets.md`](secrets.md), [`docs/dotter.md`](dotter.md)
 

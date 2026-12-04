@@ -40,6 +40,7 @@
 | Superset         | 数据可视化与 BI 分析平台（Apache Superset）                                |
 | Suwayomi         | 漫画服务器（Suwayomi，兼容 Tachidesk 扩展）                                |
 | MLflow           | ML 实验追踪与模型注册（Tracking Server + Artifact 存储）                   |
+| Feast            | 特征库（Feature Store）Web UI，只读特征目录（共享 Silo 上的 registry）     |
 
 ## 文档入口
 
