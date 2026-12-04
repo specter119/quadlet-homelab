@@ -39,7 +39,6 @@
 | Raft             | 人类 + AI Agent 协作工作区（server/web 自建镜像，RisingWave 承载未读视图） |
 | Superset         | 数据可视化与 BI 分析平台（Apache Superset）                                |
 | Suwayomi         | 漫画服务器（Suwayomi，兼容 Tachidesk 扩展）                                |
-| lakeFS           | 数据湖版本管理（Git-like 分支/提交，S3 兼容网关）                          |
 | MLflow           | ML 实验追踪与模型注册（Tracking Server + Artifact 存储）                   |
 
 ## 文档入口

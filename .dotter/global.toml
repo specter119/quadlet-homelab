@@ -133,12 +133,6 @@ raft = '~/.config'
 # 改动后需重跑 raft-prepare.service。
 raft_source_tag = "v1.21.23-source.1"
 
-[lakefs]
-depends = ["traefik", "postgres", "silo"]
-
-[lakefs.files]
-lakefs = '~/.config'
-
 [mlflow]
 depends = ["traefik", "postgres", "silo"]
 

@@ -1,5 +1,0 @@
-[Unit]
-Description=lakeFS Application Stack
-
-[Install]
-WantedBy=default.target

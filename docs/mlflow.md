@@ -26,16 +26,8 @@ mlflow ui --backend-store-uri "$MLFLOW_TRACKING_URI"   # 或直接在 python 里
 
 Artifact 默认落在 `s3://mlflow/`，由服务端代理上传下载（`--serve-artifacts`），客户端不需要 S3 凭据。
 
-## 与 lakeFS 的配合（未启用，仅备选）
-
-两条路径，都需要额外建 lakeFS repository 与凭据，当前未实现：
-
-1. **MLflow artifact 走 lakeFS S3 Gateway**：把 `MLFLOW_S3_ENDPOINT_URL` 指向 lakeFS S3 gateway，artifact 路径带 repo/branch，得到版本化快照。见 <https://docs.lakefs.io/integrations/s3/>。
-1. **客户端把 lakeFS commit ID 记进 MLflow**：训练脚本提交后 `mlflow.log_param("lakefs_commit", ...)`。见 <https://docs.lakefs.io/integrations/mlflow/>。
-
 ## 参考
 
 - Tracking Server 文档：<https://mlflow.org/docs/latest/ml/tracking/server/>
 - 镜像构建文件（`-full` 变体）：<https://github.com/mlflow/mlflow/blob/master/docker/Dockerfile.full>
 - 服务端 CLI 选项：<https://mlflow.org/docs/latest/api_reference/cli.html>
-- lakeFS 集成：<https://docs.lakefs.io/integrations/mlflow/>
