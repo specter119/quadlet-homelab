@@ -13,6 +13,7 @@ Base docs: [`docs/quadlet.md`](quadlet.md), [`docs/secrets.md`](secrets.md), [`d
 - **配置全部走环境变量，不用 `Exec=` 传 DSN**：`mlflow server` 的 click 选项都有 `envvar` 映射（`MLFLOW_BACKEND_STORE_URI`、`MLFLOW_ARTIFACTS_DESTINATION`、`MLFLOW_SERVE_ARTIFACTS`、`MLFLOW_HOST`、`MLFLOW_PORT`），所以含密码的 DSN 可以由 `Secret=...,type=env` 提供，不进命令行。
 - **S3 path-style 用 `MLFLOW_BOTO_CLIENT_ADDRESSING_STYLE=path`**：MLflow 不读 `AWS_S3_FORCE_PATH_STYLE`，boto3 的 addressing style 由这个 MLflow 变量控制（`mlflow/store/artifact/s3_artifact_repo.py`）。Silo 只支持 path-style。
 - **Host 白名单不用 `*`**：`MLFLOW_SERVER_ALLOWED_HOSTS` 设为 `mlflow.{{domain}},mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1:5000`，覆盖 Traefik 转发与容器内探针两种 Host。
+- **CORS 来源白名单必须包含自己的域名**：MLflow 3 的 `fastapi_security` 中间件会拦截 Origin 不是 localhost 的写类请求（UI 的 `runs/search` 等查询都是 POST），日志报 `Blocked cross-origin request`，页面显示 `You do not have permission to access this resource`。设 `MLFLOW_SERVER_CORS_ALLOWED_ORIGINS=https://mlflow.{{domain}}`；curl 不带 Origin，测不出这个问题。
 - **健康检查只能用 python**：镜像基于 `python:3.11-slim`，没有 `curl` / `wget`。用 `python3 -c` 请求 `/health`（返回 `OK`）。`Notify=healthy` 让依赖方可以用 `After=mlflow.service` 做就绪门禁。
 - **Schema 自动迁移**：`mlflow server` 启动时对 backend store 跑 Alembic 迁移，不需要单独的 migrate 单元。
 - **无首次初始化步骤**：第一次访问就是空 experiment 列表，没有 admin 账号。

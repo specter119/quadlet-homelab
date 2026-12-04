@@ -40,6 +40,8 @@ Secret=mlflow-s3-secret-key,type=env,target=AWS_SECRET_ACCESS_KEY
 
 # --- Host header allowlist（不用 "*"） ---
 Environment=MLFLOW_SERVER_ALLOWED_HOSTS=mlflow.{{domain}},mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1:5000
+# 浏览器的 POST 带 Origin，非 localhost 来源默认被 fastapi_security 拦成 403
+Environment=MLFLOW_SERVER_CORS_ALLOWED_ORIGINS=https://mlflow.{{domain}}
 
 # 镜像里没有 curl/wget，只能用 python 探针；/health 返回 "OK"。
 # URL 走 argv 而不是写进代码：Quadlet 会把内层引号转义成 \"，sh 解析时报 Unterminated quoted string。
