@@ -1,0 +1,77 @@
+[Unit]
+Description=Strata LLM Server (Qwen4-35B-A3B)
+After=traefik.service
+Wants=traefik.service
+
+{{#if (command_success "uname -r | grep -qi wsl")}}
+[Quadlet]
+DefaultDependencies=false
+
+{{/if}}
+[Service]
+ExecStartPre=/usr/bin/mkdir -p %D/strata/Strata-data
+Restart=always
+TimeoutStartSec=20min
+TimeoutStopSec=150
+
+[Container]
+{{#if (command_success "timedatectl show -p Timezone --value")}}
+Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
+{{/if}}
+Image=ghcr.io/niko1221/strata:latest-cuda13
+Pull=newer
+Network=traefik.network
+
+# Other containers (magpie) use http://strata:8080/v1; the loopback host port is for host-side clients
+NetworkAlias=strata
+PublishPort=127.0.0.1:8080:8080
+
+# Model files are shared with the native Strata install, so nothing is downloaded twice; no :Z because the native install uses the same dir.
+# The native server and this container cannot share one 32GB card; stop the native one first (`strata launch --stop` does not stop a run-*.sh server)
+Volume=strata-data.volume:/data
+Volume=%D/strata/Strata-data:/data/Strata-data
+
+# Upstream recommends unlimited memlock; rootless Podman still caps it at the user manager's LimitMEMLOCK (64 MiB by default)
+Ulimit=memlock=-1:-1
+ShmSize=2g
+StopTimeout=120
+
+# Strata refuses to serve beyond loopback without a key; read it with: podman secret inspect --showsecret strata-api-key
+Secret=strata-api-key,type=env,target=API_KEY
+
+# PLE table precision (Q8/Q4) is picked from free RAM, and Q8 needs ~26 GiB, so keep the native server stopped
+Environment=FAMILY=qwen4-35b-a3b
+Environment=MODEL=ultra
+Environment=CONTEXT=128k
+Environment=KV=int8
+
+# Enable GPU only when the host exposes NVIDIA devices at deploy time; WSL keeps nvidia-smi in /usr/lib/wsl/lib
+{{#if (command_success "PATH=$PATH:/usr/lib/wsl/lib nvidia-smi -L >/dev/null 2>&1")}}
+PodmanArgs=--gpus all
+{{/if}}
+
+# Dozzle group
+Label=dev.dozzle.group=quadlet
+
+# Traefik labels
+Label=traefik.enable=true
+Label=traefik.docker.network=systemd-traefik
+
+# API HTTP -> HTTPS redirect
+Label=traefik.http.routers.strata-http.entrypoints=http
+Label=traefik.http.routers.strata-http.middlewares=redir-https@file
+Label=traefik.http.routers.strata-http.rule=Host(`strata.{{domain}}`)
+Label=traefik.http.routers.strata-http.service=noop@internal
+
+# API HTTPS
+Label=traefik.http.routers.strata-https.entrypoints=https
+Label=traefik.http.routers.strata-https.tls=true
+Label=traefik.http.routers.strata-https.middlewares=compress@file
+Label=traefik.http.routers.strata-https.rule=Host(`strata.{{domain}}`)
+Label=traefik.http.routers.strata-https.service=strata@docker
+Label=traefik.http.services.strata.loadbalancer.server.port=8080
+
+{{#if (contains autostart_services "strata")}}
+[Install]
+WantedBy=default.target
+{{/if}}

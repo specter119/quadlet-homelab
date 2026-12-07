@@ -31,6 +31,7 @@
 | Marimo           | Python 交互式 Notebook                                                     |
 | LunaTV           | 影视聚合播放器                                                             |
 | Unsloth          | GPU Notebook / LLM 实验环境                                                |
+| Strata           | 本地 MoE LLM 推理服务（Qwen4-35B-A3B，OpenAI 兼容 API）                    |
 | Multica          | AI Agent 协作看板与 Runtime 管理平台                                       |
 | Nowledge Mem     | 个人记忆与上下文管理服务（官方镜像 nowledgelabs/mem）                      |
 | Phoenix          | LLM tracing / eval 可观测性（OTLP host ingress 按需启用）                  |
@@ -49,7 +50,7 @@
 - Dotter 变量契约：[`docs/dotter.md`](docs/dotter.md)
 - Secrets 与 hook 约定：[`docs/secrets.md`](docs/secrets.md)、[`docs/hooks.md`](docs/hooks.md)
 - 基础设施配置：[`docs/traefik.md`](docs/traefik.md)、[`docs/tailscale.md`](docs/tailscale.md)
-- 仅当服务存在额外处理时，再查看 `docs/<service>.md`
+- 服务文档：`docs/<service>.md` **存在就先读**；不存在表示该服务完全继承通用规则
 
 ## 参考文档
 

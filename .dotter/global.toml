@@ -76,6 +76,9 @@ unsloth = '~/.config'
 [unsloth.variables.unsloth]
 volumes = []
 
+[strata.files]
+strata = '~/.config'
+
 [nowledge-mem.files]
 nowledge-mem = '~/.config'
 'nowledge-mem/runtime' = '~/.local/opt/nowledge-mem'
