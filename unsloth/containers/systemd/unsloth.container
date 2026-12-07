@@ -30,8 +30,8 @@ Volume=%D/unsloth/work:/workspace/work:Z
 Volume={{this}}
 {{/each}}
 
-# Enable GPU only when the host exposes NVIDIA devices at deploy time
-{{#if (command_success "command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1")}}
+# Enable GPU only when the host exposes NVIDIA devices at deploy time; WSL keeps nvidia-smi in /usr/lib/wsl/lib
+{{#if (command_success "PATH=$PATH:/usr/lib/wsl/lib nvidia-smi -L >/dev/null 2>&1")}}
 PodmanArgs=--gpus all
 {{/if}}
 
