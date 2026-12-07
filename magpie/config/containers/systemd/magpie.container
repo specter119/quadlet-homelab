@@ -18,7 +18,7 @@ Pull=newer
 Network=traefik.network
 UserNS=keep-id:uid=65532,gid=65532
 User=65532:65532
-# Persistence layout: see docs/magpie.md
+# Nest host config directory (%E/magpie) over the volume root (/config)
 Volume=magpie-data.volume:/config
 Volume=%E/magpie:/config/magpie:Z
 # Corporate MITM proxy: container (Distroless) has no company roots, so every

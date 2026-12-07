@@ -91,6 +91,15 @@ sysctl net.ipv4.ip_unprivileged_port_start
 - **本机访问**：按本节配置即可，本节不依赖 Tailscale
 - **远程访问**：在本节基础上，额外配置 [Tailscale](tailscale.md)；叠加 Tailscale 不修改本节的任何文件
 
+### 外部服务的回连（Webhook / OAuth callback）
+
+本机没有公网入口，也不承担对外可达职责：
+
+- `worklab.com` 在公网是指向第三方的通配记录，外部服务无法寻址到本机
+- 这套 homelab 仅供个人及 tailnet 访问，不对外暴露入站端口
+
+因此，需要外部主动回调的集成（GitLab Webhook、OAuth 重定向等）现阶段不做；涉及集成的场景改为由本机主动拉取。
+
 ### Linux：NetworkManager + systemd-resolved + dnsmasq
 
 #### 为什么需要这套组合

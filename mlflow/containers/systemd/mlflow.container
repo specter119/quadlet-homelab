@@ -13,7 +13,7 @@ DefaultDependencies=false
 Restart=always
 
 [Container]
-# -full 变体带 psycopg2 / boto3（后端 store 与 S3 artifact 都需要）；见 docs/mlflow.md
+# The -full variant includes psycopg2 and boto3 required for Postgres backend store and S3 artifacts
 Image=ghcr.io/mlflow/mlflow:latest-full
 Pull=newer
 Network=mlflow.network

@@ -251,6 +251,30 @@ WantedBy=default.target
 
 - `Pull=newer`: 启动时检查镜像更新，有新版本自动拉取（适合追 latest 的服务）
 
+## GPU 注入
+
+宿主能看到 NVIDIA 设备时，才注入 GPU。检测发生在 dotter 渲染期：
+
+```ini
+{{#if (command_success "PATH=$PATH:/usr/lib/wsl/lib nvidia-smi -L >/dev/null 2>&1")}}
+PodmanArgs=--gpus all
+{{/if}}
+```
+
+- `PATH` 必须补 `/usr/lib/wsl/lib`：WSL 的 `nvidia-smi` 不在默认搜索路径，只写 `nvidia-smi -L` 在 WSL 上恒为假，GPU 会被静默跳过
+- 本机 WSL 已实测 `--gpus all` 可用，无需 `/etc/cdi` 下的 CDI 规范
+- 检测只证明宿主有卡，不代表镜像的 CUDA 运行时匹配；启动失败先核对镜像要求
+- 上游若推荐 `Ulimit=memlock=-1:-1`，rootless Podman 下会被 user manager 硬上限截为 64 MiB，实测不影响服务正常运行
+
+## 本地构建镜像
+
+无现成上游镜像或需打入依赖时，通过独立的 oneshot service 本地构建 `localhost/*` 镜像（以 `deepseek-harness` 为例，`raft` 亦同）：
+
+1. **构建服务 (`<service>-prepare.service`)**：`Type=oneshot` + `RemainAfterExit=yes`，执行 `prepare-image.sh`。非 WSL 环境添加 `Wants=`/`After=podman-user-wait-network-online.service` 等待网络。
+1. **幂等判定**：脚本将构建输入文件（`Containerfile`、配置、源码等）的合并 `sha256sum` 写入缓存 marker；仅当镜像存在且 marker 匹配时跳过，避免每次启动重构。
+1. **构建凭据隔离**：需要内网私有源凭据（如 `~/.npmrc`）时，通过 `podman build --secret id=npmrc,src="$HOME/.npmrc"` 传入，不残留于镜像层。
+1. **容器依赖**：业务容器配置 `Image=localhost/<service>:latest` 与 `Pull=never`，并在 `[Unit]` 声明 `After=<service>-prepare.service` 和 `Requires=<service>-prepare.service`。
+
 ## 多容器服务栈
 
 当服务需要数据库等辅助容器时，涉及：容器编排、容器间通信。
@@ -443,6 +467,14 @@ Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
 - 单文件 bind 会固定在 inode 上；`update-ca-certificates` 替换文件后，运行中的容器仍看到旧内容，需要重启容器。
 - 不要为此改宿主全局环境（会污染其他 CLI）。路径覆盖只对目标容器设置，且要用该运行时认可的变量：`SSL_CERT_FILE`、Node 的 `NODE_EXTRA_CA_CERTS` 等；运行时本来就读默认路径时不需要设。
 
+### 非 root 镜像的卷权限映射（UserNS）
+
+镜像以非 root UID 运行（如 Magpie UID `65532`、Nowledge Mem UID `10001`）时，裸 `UserNS=keep-id` 仅映射宿主当前 UID 到容器内同名 UID，导致容器进程无权写挂载卷。需显式映射目标 UID/GID：
+
+```ini
+UserNS=keep-id:uid=10001,gid=10001
+```
+
 ## Label 规范
 
 ### 特殊字符必须加引号
@@ -469,9 +501,7 @@ Label=traefik.http.routers.xxx.rule="Host(`a.com`) && PathPrefix(`/path`)"
 
 ### 模式：自定义 EntryPoint + 路由
 
-这是按需启用的通用模式。当前默认配置不再启用 Phoenix 的 OTLP HTTP host ingress；下方 Phoenix 配置仅作为需要 OTLP HTTP 时的示例，具体当前状态见 [docs/phoenix.md](phoenix.md)。
-
-以 Phoenix OTLP HTTP 为例：Traefik 对外监听 `4318`，再转发到 Phoenix 容器内的 `6006`。
+这是按需启用的通用模式。下方以 Phoenix OTLP HTTP（Traefik 对外监听 `4318`，转发到容器内 `6006`）为例展示配置方法。
 
 #### 1. 在 Traefik 添加 EntryPoint
 

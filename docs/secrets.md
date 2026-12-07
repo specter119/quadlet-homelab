@@ -39,6 +39,9 @@
 | `fixed`    | 固定值（用户名等）   | 值                        |
 | `computed` | 依赖其他 secret 构造 | 模板（`${other-secret}`） |
 
+> [!TIP]
+> 若应用要求特定格式的凭据（如由服务内部生成、无法用 `hex` 自动生成的 key），可在首次启动后手动覆盖对应的 Podman secret（`echo -n "..." | podman secret create <name> -`）。
+
 ## Container 引用
 
 ```ini
