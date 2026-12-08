@@ -1,8 +1,9 @@
 #!/bin/sh
-# 在 Silo 中创建栈专属 bucket 与只覆盖这些 bucket 的用户。
+# Create stack-specific buckets and a user scoped to only those buckets in Silo.
 #
-# 需要 S3_BUCKET（单 bucket，既有栈）或 S3_BUCKETS（空格分隔多 bucket）之一；
-# 两者都给时取并集。幂等：重复执行安全（policy attach 已生效时 mcli 可能报错，下面显式兜底）。
+# Requires either S3_BUCKET (single bucket, legacy stacks) or S3_BUCKETS (space-separated);
+# when both are set, use their union. Idempotent: safe to re-run (policy attach may error once
+# already applied; the explicit fallback below handles it).
 set -eu
 
 BUCKETS="${S3_BUCKET:-}"

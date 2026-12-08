@@ -36,7 +36,7 @@ HealthCmd=wget -q -O /dev/null http://127.0.0.1:8080/health
 # Dozzle group
 Label=dev.dozzle.group=quadlet
 
-# Traefik labels - 供 multica CLI daemon 从宿主机经域名访问 API（不占用宿主机端口）
+# Traefik labels - let the multica CLI daemon reach the API by domain from the host (no host port)
 Label=traefik.enable=true
 Label=traefik.docker.network=systemd-traefik
 

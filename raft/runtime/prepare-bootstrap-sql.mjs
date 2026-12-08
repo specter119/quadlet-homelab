@@ -1,15 +1,15 @@
-// 在 emit 阶段对 emitter 的输出做后处理：
-//   1. 给 CREATE SOURCE 注入 debezium heartbeat
-//   2. 把 contract.json 的 required_relations 展开成逐行清单，供 bootstrap 脚本判断是否已就绪
+// Post-process emitter output during the emit stage:
+//   1. inject debezium heartbeat into CREATE SOURCE
+//   2. flatten contract.json required_relations into a line-by-line list for the bootstrap readiness check
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const dir = process.argv[2];
 if (!dir) throw new Error("usage: prepare-bootstrap-sql.mjs <dir>");
 
-// RisingWave 在写入稀疏时槽 offset 不推进，WAL 会持续滞留（上游 issue #16697 记录单个
-// 槽涨到 19GB）。我们设了 max_slot_wal_keep_size=256MB，滞留超预算 slot 就被 PG 作废、
-// 必须全量重建视图，所以 heartbeat 是必须的，不是优化。
+// RisingWave does not advance slot offsets during sparse writes, so WAL keeps accumulating (upstream
+// issue #16697 records a single slot growing to 19GB). We set max_slot_wal_keep_size=256MB; when the
+// backlog exceeds budget PG invalidates the slot and views must be fully rebuilt, so heartbeat is required, not an optimization.
 const cdcPath = path.join(dir, "cdc.sql");
 const anchor = "  publication.name = :'pg_publication_name'\n";
 const text = readFileSync(cdcPath, "utf8");

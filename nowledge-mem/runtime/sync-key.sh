@@ -1,10 +1,11 @@
 #!/usr/bin/bash
 #
-# sync-key.sh — 从 nowledge-mem.service 的 journal 中提取最新的远程访问 API key，
-# 原子地刷新 ~/.config/environment.d/nowledge.conf，并把变量导入当前 systemd user 会话。
+# sync-key.sh - extract the latest remote access API key from the nowledge-mem.service
+# journal, atomically refresh ~/.config/environment.d/nowledge.conf, and import the
+# variables into the current systemd user session.
 #
-# 设计为在每次 nowledge-mem.service 启动后由 nowledge-mem-sync-key.service 触发，
-# 必须幂等、安全、可在没有任何 key 时静默退出（不阻断服务启动）。
+# Runs after every nowledge-mem.service start via nowledge-mem-sync-key.service;
+# must be idempotent, safe, and exit quietly when no key exists (without blocking startup).
 
 set -euo pipefail
 
@@ -14,7 +15,7 @@ _env_file="$_env_dir/nowledge.conf"
 _api_url="https://nowledge-mem.worklab.com"
 _log_unit="nowledge-mem.service"
 
-# 服务刚启动时 key 可能还没被刷进 journal，最多重试 3 次，每次间隔 1 秒。
+# The key may not be in the journal right after startup; retry up to 3 times, 1s apart.
 key=""
 for attempt in 1 2 3; do
     raw="$(journalctl --user -u "$_log_unit" --no-pager -n 100 \
@@ -33,7 +34,7 @@ if [[ -z "$key" ]]; then
     exit 0
 fi
 
-# 读出当前 env 文件里的 key（如果文件不存在则视为空）。
+# Read the current key from the env file (treat a missing file as empty).
 current_key=""
 if [[ -f "$_env_file" ]]; then
     current_key="$(sed -n 's/^NMEM_API_KEY=//p' "$_env_file" 2>/dev/null || true)"
@@ -44,7 +45,7 @@ if [[ "$key" == "$current_key" ]]; then
     exit 0
 fi
 
-# 原子写入：temp 文件放在同目录，确保 mv 是同一文件系统上的 rename。
+# Atomic write: keep the temp file in the same directory so mv is a same-filesystem rename.
 mkdir -p "$_env_dir"
 tmp="$(mktemp "$_env_dir/nowledge.conf.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT

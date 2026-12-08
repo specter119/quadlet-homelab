@@ -1,7 +1,7 @@
 [Unit]
 Description=Apply RisingWave bootstrap (CDC source + inbox views)
 PartOf=raft.target
-# 必须晚于迁移：CDC 源读的表得先在 PG 里存在
+# Must run after migrations: the CDC source reads tables that must already exist in PG
 Requires=raft-risingwave.service raft-migrator.service raft-prepare.service
 After=raft-risingwave.service raft-migrator.service raft-prepare.service
 
@@ -15,15 +15,15 @@ Type=oneshot
 RemainAfterExit=yes
 Restart=on-failure
 RestartSec=10s
-# exit 3 = source 已存在但缺 relation（半套状态）；重试不会自愈，需人工重建（docs/raft.md）
+# exit 3 = source exists but relations are missing (partial state); retries cannot heal it, manual rebuild needed (docs/raft.md)
 RestartPreventExitStatus=3
-# 视图首建要从全量 message 表回填
+# First view creation backfills from the full message table
 TimeoutStartSec=60min
 
 [Container]
-# 自建镜像：postgres:17-alpine + 构建期生成的 SQL + risingwave-bootstrap.sh（ENTRYPOINT）。
-# 逻辑放在脚本里而不是内联 Exec=-c：secret 插值会同时穿过 Quadlet 与 systemd 两层引号
-# （见 docs/quadlet.md）。
+# Self-built image: postgres:17-alpine + build-time generated SQL + risingwave-bootstrap.sh (ENTRYPOINT).
+# Logic lives in the script rather than inline Exec=-c: secret interpolation passes through both Quadlet
+# and systemd quoting layers (see docs/quadlet.md).
 Image=localhost/raft-rw-bootstrap:latest
 Pull=never
 Network=raft.network
@@ -41,7 +41,7 @@ Environment=CDC_PG_DATABASE=raft
 Environment=CDC_PG_SSL_MODE=disable
 Environment=CDC_SLOT_NAME=raft_pg_cdc_slot
 Environment=CDC_PUBLICATION_NAME=raft_pg_cdc_pub
-# 密码经 Secret=env 传入，由脚本用 psql \getenv 读取，不进 argv
+# Password injected via Secret=env and read by the script with psql \getenv, never argv
 Secret=postgres-password,type=env,target=CDC_PG_PASSWORD
 
 # Dozzle group

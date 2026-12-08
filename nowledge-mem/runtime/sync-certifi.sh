@@ -19,17 +19,18 @@ fi
 launcher="$(readlink -f "$nmem_bin")"
 shebang="$(head -n1 "$launcher" || true)"
 
-# nmem 0.10.100+ 是原生 Rust ELF 二进制（uv tool 打包），无 shebang、不依赖 python certifi；
-# 信任链交给系统 CA 库（sudo cp rootCA /usr/local/share/ca-certificates && update-ca-certificates），
-# 不再注入 SSL_CERT_FILE 环境变量 —— 那会污染所有 Rust/Go CLI 的证书验证。
-# 老版 python launcher 走下方 certifi 逻辑。
+# nmem 0.10.100+ is a native Rust ELF binary (packaged by uv tool) with no shebang and
+# no Python certifi dependency; trust comes from the system CA store
+# (sudo cp rootCA /usr/local/share/ca-certificates && update-ca-certificates).
+# Do not inject SSL_CERT_FILE - it pollutes cert verification for all Rust/Go CLIs.
+# Older Python launchers use the certifi logic below.
 if [[ "$shebang" != '#!'* ]]; then
     if grep -q 'mkcert development CA' /etc/ssl/certs/ca-certificates.crt 2>/dev/null; then
         echo "[nowledge-mem-certifi] mkcert root CA already in system trust store"
         exit 0
     fi
 
-    # 找候选 rootCA 路径，给出安装指引（无法自动 sudo）
+    # Locate candidate rootCA paths and print install instructions (cannot sudo automatically)
     rootca=""
     for cand in "$HOME/.local/share/mkcert/rootCA.pem" "$HOME/.local/share/ca-certificates/mkcert-rootCA.pem" /mnt/c/Users/*/AppData/Local/mkcert/rootCA.pem; do
         if [[ -f "$cand" ]]; then

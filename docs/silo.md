@@ -9,9 +9,9 @@ Base docs: [`docs/quadlet.md`](quadlet.md), [`docs/secrets.md`](secrets.md), [`d
 ## 偏离默认模板
 
 - S3 API：容器内 `9000`，网络别名 `silo`（`http://silo:9000`）；Console `9090` 不发布、不经过 Traefik。
-- 浏览器直取：S3 API 默认只在业务子网内可达；需要让浏览器直接访问预签名 URL 的栈，在 `silo.container` 上按 bucket 路径前缀加 Traefik router，见下文「浏览器直取预签名 URL」。
+- 浏览器直取：S3 API 默认只在业务子网内可达；需要让浏览器直接访问预签名 URL 的栈，在自己 package 的 `silo.container.d/<stack>.conf` 里按 bucket 路径前缀加 Traefik router，见下文「浏览器直取预签名 URL」。
 - 数据：命名卷 `silo-data.volume` → `/data`。
-- 网络：`.dotter/render_networks.sh silo` 动态加入依赖它的业务子网。
+- 网络：各业务 package 的 `silo.container.d/<service>.conf` 用 `Network=` 加入对应业务子网；基础设施 unit 不引用业务服务名。
 - 消费端统一 `AWS_REGION=us-east-1`（Silo/MinIO 默认 region）。
 - 无 `[Install]`，按需拉起。`HealthCmd=curl -f http://127.0.0.1:9000/minio/health/ready` + `Notify=healthy`，所以 `After=silo.service` 即代表 S3 API 可服务（见 [`docs/quadlet.md`](quadlet.md) 的「依赖就绪门禁」）。
 
@@ -44,7 +44,7 @@ podman exec systemd-silo sh -c '
 
 上游 `plane-proxy` 把对象存储主机**写死**为 `plane-minio:9000`：`apps/proxy/Dockerfile.ce` 将 `apps/proxy/Caddyfile.ce` 复制为 `/etc/caddy/Caddyfile`，其中是 `reverse_proxy /{$BUCKET_NAME}/* plane-minio:9000`（`$BUCKET_NAME` 可参数化，主机名不可）。`preview` 与 release commit 内容一致，因此 `:stable` 镜像同样受影响。
 
-`silo.container` 因此额外声明 `NetworkAlias=plane-minio`，别名对 silo 加入的所有网络生效，只有 `plane.network` 里的 proxy 会用到。`BUCKET_NAME` 必须与 plane-api 的 `AWS_S3_BUCKET_NAME`（`plane`）一致，因为该路径就是 `/{bucket}/{key}`。
+plane package 的 `silo.container.d/plane.conf` 因此声明 `Network=plane.network` 和 `NetworkAlias=plane-minio`，别名对 silo 加入的所有网络生效，只有 `plane.network` 里的 proxy 会用到。`BUCKET_NAME` 必须与 plane-api 的 `AWS_S3_BUCKET_NAME`（`plane`）一致，因为该路径就是 `/{bucket}/{key}`。
 
 > [!NOTE]
 > 浏览器侧的文件访问是 SigV4 预签名 URL（`apps/api/plane/settings/storage.py` 用 `boto3` + `s3v4`，`USE_MINIO=1` 时以 `request.get_host()` 构造端点，即走 proxy 域名），Caddy 默认转发原始 `Host`，所以签名有效，**不需要** bucket 匿名读。上游 `createbuckets` 里额外做了 `mc anonymous set download`，属于遗留便利（某些只返 key 的静态资源可能依赖）；本仓库默认不开，遇到 403 再按需执行：
@@ -57,10 +57,10 @@ podman exec systemd-silo sh -c '
 
 SigV4 预签名 URL 的 Host 参与签名，所以浏览器必须直接用签名时的 Host 访问 Silo。目前只有 Raft 需要这条路径（见 [`docs/raft.md`](raft.md) 的「附件存储」）：
 
-- `silo.container` 加入 `traefik.network`，并设置 `traefik.docker.network=systemd-traefik`。
+- raft package 的 `silo.container.d/raft.conf` 加入 `raft.network` 与 `traefik.network`，并设置 `traefik.docker.network=systemd-traefik`。
 - router `raft-objects-{http,https}` 的规则是 `` Host(`silo.{{domain}}`) && PathPrefix(`/raft`) ``，只放行 `raft` 这一个 bucket 的 path-style 请求，**不是**把整个 S3 API 暴露出去。HTTPS router 使用 `homelab-internal@file` 中间件，沿用 `traefik.trusted_source_ranges`。
 - Traefik 不重写 path、保留原始 Host，所以签名仍然有效。bucket 保持私有，不需要匿名读。
-- 其他栈将来也要浏览器直取时，各自在 `silo.container` 加自己的 router（规则里换成自己的 bucket 前缀）。同一容器上有多个 Traefik service 时，**每个 router 都必须显式写 `service` label**，否则 Traefik 无法推断。
+- 其他栈将来也要浏览器直取时，各自在 `<stack>/containers/systemd/silo.container.d/<stack>.conf` 加自己的 router（规则里换成自己的 bucket 前缀）。同一容器上有多个 Traefik service 时，**每个 router 都必须显式写 `service` label**，否则 Traefik 无法推断。
 
 ## 参考
 

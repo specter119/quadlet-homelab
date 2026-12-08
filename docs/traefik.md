@@ -487,7 +487,7 @@ Label=traefik.http.services.myservice-api.loadbalancer.server.port=8888
 
 ## 共享基础设施访问
 
-PostgreSQL 和 Silo 作为共享基础设施，通过 `render_networks.sh` 动态加入依赖它们的业务子网，**不经过 Traefik 代理**。
+PostgreSQL 和 Silo 作为共享基础设施，由依赖它们的业务 package 通过 drop-in 加入业务子网，**不经过 Traefik 代理**。
 
 | 服务       | 访问方式        | 说明                 |
 | ---------- | --------------- | -------------------- |

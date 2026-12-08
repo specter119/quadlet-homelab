@@ -25,6 +25,14 @@ log-notify = '~/.config'                          # 整包：systemd/ 等子目�
 - 更具体的路径覆盖上级规则：Dotter 按路径排序展开 `files`，子路径后展开并覆盖父路径展开出的同一目标
 - 不为单个文件写精确映射；含 `{{` 的文件会自动按模板渲染，不必显式声明 `type = 'template'`。例外：需要按条件部署某个文件时，给它单独写一个条目并加 `if`（可调用 handlebars helper）；条件为假时该文件不会被部署，父目录映射不会把它带回来
 
+## 条件配置
+
+只在某个 package 被选中或某个变量已设置时才应存在的配置，不要放进无条件路径：**条件部署优先于条件上下文**。
+
+- **条件部署（首选）**：把条件部分放到目标工具读取的 drop-in / include 位置（`environment.d/`、`<unit>.d/`、`config.d/`、`*.d/`），基础文件不含条件。本仓库的条件通常就是「某个业务 package 被选中」，所以 drop-in 直接放在该业务 package 内，package 本身就是条件；示例见 raft 的 `{silo,postgres}.container.d/raft.conf`。
+- **条件上下文（兜底）**：在模板里写 `#if`，只用于没有 drop-in 的单文件，例如 unit 的 `[Install]` 段按 `autostart_services` 变量启用。
+- 判断 package 是否启用只用 `dotter.packages.<name>`，不要用 `depends`；`command_success` 只探测宿主环境（如 WSL），不判断 package。
+
 ## 覆盖顺序
 
 ```toml
@@ -72,14 +80,14 @@ nested_value = { key_b = "overridden" }
 
 ## 当前变量 Schema
 
-| 变量                            | 类型             | 来源             | 说明                                                                                               |
-| ------------------------------- | ---------------- | ---------------- | -------------------------------------------------------------------------------------------------- |
-| `domain`                        | string           | `global + local` | Traefik 和服务路由使用的基础域名；默认由 `traefik` package 提供                                    |
-| `autostart_services`            | array of strings | `local`          | 本机自启动服务列表；必须在 `.dotter/local.toml` 显式定义，可为空数组                               |
-| `traefik.trusted_source_ranges` | array of strings | `global + local` | 共享 `homelab-internal@file` middleware 的客户端 CIDR；global 放常用 LAN，local 显式覆盖为本机范围 |
-| `marimo.volumes`                | array of strings | `global + local` | Marimo 额外挂载；每项直接渲染为一行 `Volume=`                                                      |
-| `unsloth.volumes`               | array of strings | `global + local` | Unsloth 额外挂载；每项直接渲染为一行 `Volume=`                                                     |
-| `deepseek-harness.volumes`      | array of strings | `global + local` | DeepSeek Harness 额外挂载；每项直接渲染为一行 `Volume=`                                            |
+| 变量                            | 类型             | 来源             | 说明                                                                                                                                                                                                             |
+| ------------------------------- | ---------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain`                        | string           | `global + local` | Traefik 和服务路由使用的基础域名；默认由 `traefik` package 提供                                                                                                                                                  |
+| `autostart_services`            | array of strings | `local`          | 单容器服务自启动列表；必须在 `.dotter/local.toml` 显式定义，可为空数组。quadlet 生成的 unit 不能 `systemctl enable`，`[Install]` 只能靠模板条件渲染，因此只覆盖单 quadlet 服务；多组件栈由 `<stack>.target` 管理 |
+| `traefik.trusted_source_ranges` | array of strings | `global + local` | 共享 `homelab-internal@file` middleware 的客户端 CIDR；global 放常用 LAN，local 显式覆盖为本机范围                                                                                                               |
+| `marimo.volumes`                | array of strings | `global + local` | Marimo 额外挂载；每项直接渲染为一行 `Volume=`                                                                                                                                                                    |
+| `unsloth.volumes`               | array of strings | `global + local` | Unsloth 额外挂载；每项直接渲染为一行 `Volume=`                                                                                                                                                                   |
+| `deepseek-harness.volumes`      | array of strings | `global + local` | DeepSeek Harness 额外挂载；每项直接渲染为一行 `Volume=`                                                                                                                                                          |
 
 ## 共享变量
 

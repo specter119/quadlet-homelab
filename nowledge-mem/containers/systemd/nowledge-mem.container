@@ -2,7 +2,9 @@
 Description=Nowledge Mem Headless Server
 After=traefik.service
 Wants=traefik.service
+PartOf=nowledge-mem.target
 Wants=nowledge-mem-sync-key.service
+Wants=nowledge-mem-certifi-sync.service
 
 {{#if (command_success "uname -r | grep -qi wsl")}}
 [Quadlet]
@@ -23,7 +25,7 @@ UserNS=keep-id:uid=10001,gid=10001
 NoNewPrivileges=true
 Network=traefik.network
 
-# 官方镜像布局：XDG_CONFIG_HOME=/etc/nowledge-mem
+# Official image layout: XDG_CONFIG_HOME=/etc/nowledge-mem
 # XDG_DATA_HOME=/var/lib/nowledge-mem  XDG_CACHE_HOME=/var/cache/nowledge-mem
 # Keep host paths consistent to avoid migrating existing state
 Volume=%h/.config/co.nowledge.mem.desktop:/etc/nowledge-mem/co.nowledge.mem.desktop:Z
@@ -64,7 +66,5 @@ Label=traefik.http.services.nowledge-mem.loadbalancer.server.port=14242
 Label=traefik.http.middlewares.nowledge-mem-root.replacepathregex.regex=^/$
 Label=traefik.http.middlewares.nowledge-mem-root.replacepathregex.replacement=/app
 
-{{#if (contains autostart_services "nowledge-mem")}}
 [Install]
-WantedBy=default.target
-{{/if}}
+WantedBy=nowledge-mem.target

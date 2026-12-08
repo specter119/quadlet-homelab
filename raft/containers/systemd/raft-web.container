@@ -16,10 +16,10 @@ Restart=always
 [Container]
 Image=localhost/raft-web:latest
 Pull=never
-# 只进 traefik.network：web 不需要访问栈内任何东西（API 地址在构建期已烤入镜像）
+# traefik.network only: web needs nothing inside the stack (API URL is baked into the image at build time)
 Network=traefik.network
 
-# 探静态首页（nginx:alpine 自带 busybox wget）
+# Probe the static index (nginx:alpine ships busybox wget)
 HealthCmd=wget -q -O /dev/null http://127.0.0.1/
 HealthInterval=15s
 HealthTimeout=5s

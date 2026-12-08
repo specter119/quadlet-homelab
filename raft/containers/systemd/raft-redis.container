@@ -16,9 +16,9 @@ Network=raft.network
 NetworkAlias=raft-redis
 Volume=raft-redis-data.volume:/data
 
-# 刻意不加 Notify=healthy：Redis 对 Raft 是**软依赖**（单副本下所有调用点都有
-# isRedisAvailable() 回退），门禁会把软依赖变成致命的启动阻塞。与 langfuse-redis
-# 的既有做法一致：只留 HealthCmd 供诊断，不参与依赖就绪门禁。
+# Deliberately no Notify=healthy: Redis is a **soft dependency** for Raft (all call sites fall back
+# via isRedisAvailable() with a single replica); a readiness gate would turn that into a fatal startup block.
+# Same as langfuse-redis: keep HealthCmd for diagnostics only, outside dependency readiness gates.
 HealthCmd=redis-cli ping
 HealthInterval=10s
 HealthTimeout=5s
@@ -27,4 +27,4 @@ HealthRetries=5
 # Dozzle group
 Label=dev.dozzle.group=quadlet
 
-# No [Install] - 由 raft-server 的 Requires= 拉起
+# No [Install] - started by raft-server Requires=

@@ -1,0 +1,6 @@
+[Unit]
+Description=Nowledge Mem Stack
+Wants=nowledge-mem-certifi-sync.path
+
+[Install]
+WantedBy=default.target

@@ -38,7 +38,22 @@ plane.network       ← plane 栈内部通信
 
 - `traefik.network`：只有需要被 Traefik 代理的容器加入
 - 业务子网：栈内部通信，worker/redis 等不暴露到代理网络
-- `postgres/silo`：通过 `render_networks.sh` 动态加入依赖它们的业务子网，不加入 traefik.network
+- `postgres` / `silo` / `garage`：由依赖它们的业务 package 通过 drop-in 加入对应业务子网，基础设施 unit 不引用业务服务名，也不加入 traefik.network
+
+### 接入共享基础设施（drop-in）
+
+`<infra>` 为 `postgres`、`silo` 或 `garage`；依赖它们且有自己 `<service>.network` 的服务，在该服务 package 内提供：
+
+```plain
+<service>/containers/systemd/<infra>.container.d/<service>.conf
+```
+
+```ini
+[Container]
+Network=<service>.network
+```
+
+drop-in 按文件名顺序合并：`Network=`、`NetworkAlias=`、`Label=` 等多值键累加，`Exec=` 等单值键被覆盖（[podman-systemd.unit(5)](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html)）。
 
 ### 容器的外部 DNS
 
@@ -243,7 +258,7 @@ WantedBy=default.target
 - `<port>`: 容器内部端口，如 `8080`, `3000`
 - `DefaultDependencies=false`: 仅在 WSL 环境下添加，禁用 Quadlet 默认的网络依赖避免启动超时
 - `domain`: Dotter 共享变量，默认值与本机覆盖规则见 [docs/dotter.md](dotter.md)
-- `autostart_services`: 自启动服务列表，在 `.dotter/local.toml` 的 `[variables]` 中设置，使用自定义 `contains` helper 判断
+- `autostart_services`: 单容器服务的自启动列表，在 `.dotter/local.toml` 的 `[variables]` 中设置，使用自定义 `contains` helper 判断；多组件栈不读此变量，见下文 Target
 - `redir-https@file`, `compress@file`: 引用 `middlewares.toml` 中定义的共享中间件
 - `noop@internal`: Traefik 内置空服务，用于重定向场景
 
@@ -306,6 +321,8 @@ WantedBy=default.target
 
 > [!NOTE]
 > `.target` 放在 `~/.config/systemd/user/`，不是 `containers/systemd/`。
+
+target 是普通 user unit，用 `systemctl --user enable <service>.target` 控制自启动，成员不读 `autostart_services`。
 
 ### 容器间通信
 
@@ -383,7 +400,7 @@ After=postgres.service
 - **每个栈一个 init 单元**，不要集中成一个 bootstrap：集中式单元会引用所有栈的 secret，只启用部分栈时必然启动失败。
 - **不要用 `|| true` 之类静默放行**：初始化失败就应该让单元失败，消费端才不会带着坏凭据启动。用 `Restart=on-failure` + 幂等命令重试。
 - **初始化逻辑放进脚本文件**（只读挂载 + `Entrypoint=/bin/sh`），不要内联 `Exec=-c "..."`：secret 插值会同时穿过 Quadlet 与 systemd 两层引号。
-- **init 单元加入本栈子网即可**，`silo` 会由 `render_networks.sh` 自动加入同一子网（地址写 `http://silo:9000`，不要写 `localhost`）。
+- **init 单元加入本栈子网即可**，`silo` 由本服务 package 的 `silo.container.d/<service>.conf` 加入同一子网（地址写 `http://silo:9000`，不要写 `localhost`）。
 - **init 成功不能代替就绪门禁**：消费端仍然需要 `After=silo.service`。
 
 **Fallback：被依赖服务无法暴露 readiness（例如没有可用的协议探针）时**，才在依赖方加带重试的 gate：

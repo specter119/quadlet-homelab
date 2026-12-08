@@ -1,5 +1,5 @@
-# dsh 每次启动生成新的访问 token，只打印在日志里（见 docs/deepseek-harness.md）。
-# 日志里的 URL 是容器内 IP，推送时换成宿主 PublishPort 的 loopback 地址。
+# dsh generates a new access token on every start and prints it only to the log (see docs/deepseek-harness.md).
+# URLs in the log use container IPs; replace them with the host PublishPort loopback address when pushing.
 [[rule]]
 unit = "deepseek-harness.service"
 pattern = 'dsh web: http://\S+:3080/\?token=(?P<token>[A-Za-z0-9_-]+)'

@@ -13,8 +13,8 @@ Raft 体系区分 Client（本机 Agent）与 Server（自托管后端），二�
 
 ## 共享设施依赖
 
-- **PostgreSQL 逻辑复制**：RisingWave CDC 依赖共享 Postgres 的逻辑复制（`wal_level=logical`）。Postgres 配置了 `max_slot_wal_keep_size=256MB` 预算；若 RisingWave 长期停机导致超预算，Postgres 会作废复制槽，需重置 CDC source 后重建视图。
-- **Silo S3 预签名 URL**：浏览器直取附件依赖 `silo.container` 上的 `PathPrefix(/raft)` 路由，且应用需配置 `S3_FORCE_PATH_STYLE=true`（详见 [`docs/silo.md`](silo.md)）。
+- **PostgreSQL 逻辑复制**：RisingWave CDC 依赖共享 Postgres 的逻辑复制（`wal_level=logical`）。配置在 `raft/containers/systemd/postgres.container.d/raft.conf`，Postgres 配置了 `max_slot_wal_keep_size=256MB` 预算；若 RisingWave 长期停机导致超预算，Postgres 会作废复制槽，需重置 CDC source 后重建视图。
+- **Silo S3 预签名 URL**：浏览器直取附件依赖 `raft/containers/systemd/silo.container.d/raft.conf` 加入的 `PathPrefix(/raft)` 路由，且应用需配置 `S3_FORCE_PATH_STYLE=true`（详见 [`docs/silo.md`](silo.md)）。
 - **镜像本地构建**：上游未提供官方镜像，遵循通用本地构建模式（见 [`docs/quadlet.md`](quadlet.md#%E6%9C%AC%E5%9C%B0%E6%9E%84%E5%BB%BA%E9%95%9C%E5%83%8F)）。
 
 ## 参考

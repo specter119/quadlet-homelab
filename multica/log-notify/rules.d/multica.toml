@@ -1,8 +1,8 @@
-# 未配置 SMTP/Resend 时，server 把登录验证码只打印到 stdout（见 docs/log-notify.md）
+# Without SMTP/Resend configured, the server prints login codes only to stdout (see docs/log-notify.md)
 [[rule]]
 unit = "multica-server.service"
 pattern = 'Verification code for (?P<who>\S+): (?P<code>\d+)'
 title = "Multica 验证码"
 body = "{code}  ({who})"
-# 点通知只复制验证码本身，连邮箱一起复制反而不好粘。
+# Clicking the notification copies only the code; copying the email too makes pasting worse.
 copy = "{code}"

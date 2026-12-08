@@ -1,38 +1,40 @@
 #!/usr/bin/env bash
-# 构建 raft-server / raft-web / raft-rw-bootstrap 三个本地镜像。
+# Build the three local images: raft-server / raft-web / raft-rw-bootstrap.
 #
-# 上游不发布镜像（releases 只是源码快照，构建管线在私有仓），所以镜像必须自建。
-# 这里沿用 deepseek-harness 的既有范式：localhost/<name>:latest + Quadlet 侧
-# Pull=never，本脚本以 hash 标记做幂等判断，输入变化时才重建。
+# Upstream publishes no images (releases are source snapshots only; the build pipeline is private),
+# so images must be built locally. Follow the existing deepseek-harness pattern: localhost/<name>:latest
+# with Pull=never on the Quadlet side; this script hashes its inputs for idempotent rebuilds.
 #
-# 构建期只对上游 Dockerfile 做**三处机械改动**，不维护 fork：
-#   1. `RUN corepack enable` → 用挂进来的 ~/.npmrc 认证，直接全局安装 packageManager
-#      声明的那一版 pnpm
-#   2. 两处 `RUN pnpm install --frozen-lockfile`（server 与 web 的 builder）→
-#      带 --mount=type=secret 挂入 ~/.npmrc 与 CA bundle
-#   3. 短名 `FROM <name>:<tag>` → 补成 `docker.io/library/<name>:<tag>`（见下）
-# 前两处锚点缺失或 packageManager 不可解析时脚本失败退出，绝不静默产出一个
-# 装不上依赖的镜像。
+# Apply only **three mechanical changes** to the upstream Dockerfiles, with no fork:
+#   1. `RUN corepack enable` -> authenticate with the mounted ~/.npmrc and install the pnpm version
+#      declared by packageManager globally
+#   2. both `RUN pnpm install --frozen-lockfile` lines (server and web builder) ->
+#      mount ~/.npmrc and the CA bundle via --mount=type=secret
+#   3. short `FROM <name>:<tag>` -> qualify as `docker.io/library/<name>:<tag>` (see below)
+# The script exits if the first two anchors are missing or packageManager cannot be parsed,
+# rather than silently producing an image that cannot install dependencies.
 #
-# 为什么不用 corepack：
-#   * registry.npmjs.org 在本机网络不可达，必须走内网 npm 镜像
-#   * 内网镜像匿名读返回 401，而 npm 凭据的 key 形如 `//host/path/:_authToken`，
-#     无法通过环境变量注入
-#   * corepack 不读 /root/.npmrc（也没有 token 类环境变量），它下载 pnpm 必然是
-#     匿名请求并 401
-#   npm 读 /root/.npmrc，所以「用 npm 装 pnpm」是既不把 token 写进镜像层/ENV、
-#   又能认证的唯一路径。代价是必须显式钉住 prefix（见下）。
+# Why not corepack:
+#   * registry.npmjs.org is unreachable from this host; the internal npm mirror is required
+#   * the internal mirror returns 401 for anonymous reads, and npm credentials use keys like
+#     `//host/path/:_authToken`, which cannot be injected via environment variables
+#   * corepack does not read /root/.npmrc (nor any token env var), so its pnpm download is
+#     necessarily anonymous and gets 401
+#   npm reads /root/.npmrc, so "install pnpm with npm" is the only path that authenticates
+#   without writing the token into image layers or ENV. The cost is pinning prefix explicitly (see below).
 #
-# 另一件事是 CA：企业网络用 MITM 代理，容器自带的信任库不含公司根 CA，而 Node
-# 默认用自带的 Mozilla 库、**不读系统库**，所以必须显式给 NODE_EXTRA_CA_CERTS。
-# 与 magpie.container 是同一套做法（复用宿主 /etc/ssl/certs/ca-certificates.crt），
-# 区别只是构建期用 secret 挂载、不落进镜像层；运行时的挂载在 raft-server.container。
+# CA: the corporate network uses a MITM proxy; the container trust store lacks the company root CA,
+# and Node uses its bundled Mozilla store and **does not read the system store**, so
+# NODE_EXTRA_CA_CERTS is required. Same approach as magpie.container (reuse the host
+# /etc/ssl/certs/ca-certificates.crt), except build time uses a secret mount that never lands in an
+# image layer; the runtime mount lives in raft-server.container.
 #
-# web 镜像还有两个上游隐含要求（都踩过）：
-#   * 短名 `FROM nginx:alpine` 依赖宿主 shortnames 别名，本机没有；本仓库约定写全限定名
-#   * 必须传 VITE_COMMIT_SHA（或 VITE_FRONTEND_RELEASE_ID），否则 vite 插件不产出
-#     dist/desktop-manifest.json，而上游 Dockerfile 会因 `test -f` 失败而**故意**中断
-#     （仓库的 check-immutable-assets.mjs 容忍该文件缺失，所以失败点被推到最后一个 stage）
+# The web image also has two implicit upstream requirements (both hit in practice):
+#   * short `FROM nginx:alpine` relies on host shortnames aliases, which this host lacks; this repo
+#     always uses fully qualified names
+#   * VITE_COMMIT_SHA (or VITE_FRONTEND_RELEASE_ID) is mandatory, otherwise the vite plugin does not emit
+#     dist/desktop-manifest.json and the upstream Dockerfile **intentionally** fails its `test -f`
+#     (the repo's check-immutable-assets.mjs tolerates the missing file, so the failure surfaces in the last stage)
 set -euo pipefail
 
 script_dir="$(dirname -- "$(readlink -f -- "$0")")"
@@ -71,19 +73,19 @@ else
   echo "[raft-prepare] 警告：找不到 $RAFT_HOST_CA_BUNDLE；若本机走 MITM 代理，构建会在拉取外部 tarball（如 cdn.sheetjs.com）时 TLS 失败" >&2
 fi
 
-# 先同步源码再算 hash：让 hash 覆盖解析出的 commit，tag 被移动（或本机有陈旧 clone）
-# 时能自愈，而不是安静地复用旧镜像。
+# Sync source before hashing so the hash covers the resolved commit and self-heals when the tag moved
+# (or the local clone is stale) instead of silently reusing old images.
 log "同步 $RAFT_SOURCE_REPO 的 $RAFT_SOURCE_TAG"
 if [[ -d "$src_dir/.git" ]]; then
-  # 开机时网络可能还没通：本地已有该 tag 就带着告警继续，不让整个栈卡在 git fetch 上。
-  # 前导 + 允许 tag 被上游移动后强制更新，否则「自愈」只是注释里的愿望。
+  # Network may not be up at boot: if the tag exists locally, warn and continue instead of blocking
+  # the whole stack on git fetch. The leading + force-allows tag moves; otherwise "self-heal" is just a comment.
   if ! git -C "$src_dir" fetch --quiet --depth 1 origin "+refs/tags/$RAFT_SOURCE_TAG:refs/tags/$RAFT_SOURCE_TAG"; then
     git -C "$src_dir" rev-parse -q --verify "refs/tags/$RAFT_SOURCE_TAG^{commit}" >/dev/null \
       || fail "无法获取 $RAFT_SOURCE_TAG，且本地没有该 tag"
     echo "[raft-prepare] 警告：git fetch 失败，使用本地已有的 $RAFT_SOURCE_TAG" >&2
   fi
   git -C "$src_dir" checkout --quiet --detach "$RAFT_SOURCE_TAG" 2>/dev/null
-  # 这是我们自己管理的缓存 clone；清掉 untracked 以免上一次构建的残留污染上下文。
+  # This is our own cache clone; clean untracked files so leftovers from the last build do not pollute the context.
   git -C "$src_dir" clean -qffd
 else
   mkdir -p "$(dirname "$src_dir")"
@@ -92,8 +94,8 @@ fi
 commit_sha="$(git -C "$src_dir" rev-parse HEAD)"
 log "commit $commit_sha"
 
-# pnpm 版本从上游 packageManager 派生，不硬编码：上游升级 pnpm 时我们自动跟随，
-# 也让 pnpm 的 manage-package-manager-versions 自管理变成 no-op（版本已一致）。
+# Derive the pnpm version from upstream packageManager instead of hardcoding: follow upstream upgrades
+# and make pnpm's manage-package-manager-versions self-management a no-op (versions already match).
 pnpm_version="$(python3 - "$src_dir/package.json" <<'PY'
 import json
 import sys
@@ -114,7 +116,7 @@ lockhash() {
     printf 'repo=%s\n' "$RAFT_SOURCE_REPO"
     printf 'web_api_url=%s\n' "$RAFT_WEB_API_URL"
     printf 'pnpm=%s\n' "$pnpm_version"
-    # 故意不含 ~/.npmrc 内容：token 轮换不该触发全量重建（token 只在构建期使用）。
+    # Deliberately exclude ~/.npmrc contents: token rotation should not trigger a full rebuild (tokens are build-time only).
     cat "$script_dir/prepare-images.sh" \
       "$script_dir/raft-rw-bootstrap.Containerfile" \
       "$script_dir/prepare-bootstrap-sql.mjs" \
@@ -133,8 +135,8 @@ if podman image exists "$server_image" \
   exit 0
 fi
 
-# 把上游 Dockerfile 机械改写成可走内网镜像构建的版本，写到 clone 之外
-# （避免污染 git 工作树，也避免被上面的 clean 删掉）。
+# Mechanically rewrite the upstream Dockerfiles for the internal mirror, outside the clone
+# (to avoid polluting the git worktree and being deleted by the clean above).
 mkdir -p "$dockerfile_dir"
 python3 - "$src_dir/packages/server/Dockerfile" "$dockerfile_dir/server.Dockerfile" \
   "$src_dir/packages/web/Dockerfile" "$dockerfile_dir/web.Dockerfile" \
@@ -148,11 +150,11 @@ server_src, server_dst, web_src, web_dst, pnpm_version, ca_mount, ca_env = sys.a
 COREPACK_ANCHOR = "RUN corepack enable"
 INSTALL_ANCHOR = "RUN pnpm install --frozen-lockfile"
 SECRET_MOUNT = "--mount=type=secret,id=raft_npmrc,target=/root/.npmrc"
-# 必须显式钉住全局 prefix：挂进来的 ~/.npmrc 可能带 prefix= 设置（本机就有），
-# 不钉的话 npm 会照它把 pnpm 装到 ~/.local/bin——不在 PATH 上，后续 `pnpm` 找不到。
+# Pin the global prefix explicitly: the mounted ~/.npmrc may set prefix= (this host does), and
+# without pinning npm installs pnpm into ~/.local/bin, which is not on PATH so later `pnpm` is missing.
 PNPM_PREFIX = "npm_config_prefix=/usr/local"
-# 短名 FROM 依赖宿主 shortnames 别名（本机只有 node 有、nginx 没有），而本仓库约定
-# 写全限定名（如 docker.io/library/traefik），所以这里统一补上 docker.io/library/。
+# Short FROM names rely on host shortnames aliases (this host has node but not nginx), and this repo
+# always uses fully qualified names (e.g. docker.io/library/traefik), so add docker.io/library/ here.
 UNQUALIFIED_FROM = re.compile(
     r"^FROM\s+(--platform=\S+\s+)?([A-Za-z0-9][A-Za-z0-9._-]*:[A-Za-z0-9._${}-]+)\s*$"
 )
@@ -201,9 +203,9 @@ podman build --pull=always "${build_secrets[@]}" \
   --file "$dockerfile_dir/server.Dockerfile" \
   "$src_dir"
 
-# VITE_COMMIT_SHA 不是可选项：缺它 vite 插件不产出 desktop-manifest.json，
-# 上游 Dockerfile 会因此失败（见文件头注释）。releaseId 会自动回退到 commitSha，
-# 所以不需要单独传 VITE_FRONTEND_RELEASE_ID。
+# VITE_COMMIT_SHA is not optional: without it the vite plugin does not emit desktop-manifest.json
+# and the upstream Dockerfile fails (see header). releaseId falls back to commitSha,
+# so VITE_FRONTEND_RELEASE_ID does not need to be passed separately.
 log "构建 $web_image（VITE_API_URL=$RAFT_WEB_API_URL，build-time 烤入）"
 podman build --pull=always "${build_secrets[@]}" \
   --build-arg "VITE_API_URL=$RAFT_WEB_API_URL" \
@@ -214,8 +216,8 @@ podman build --pull=always "${build_secrets[@]}" \
   --file "$dockerfile_dir/web.Dockerfile" \
   "$src_dir"
 
-# 必须晚于 server 镜像（FROM localhost/raft-server）。SQL 在这一步的 emit 阶段生成，
-# 我们自己的脚本经额外构建上下文 homelab 传入（它们不在上游源码里）。
+# Must run after the server image (FROM localhost/raft-server). SQL is generated in the emit stage here,
+# with our scripts supplied through the extra homelab build context (they are not in upstream source).
 log "构建 $rw_bootstrap_image"
 podman build \
   --build-context "homelab=$script_dir" \

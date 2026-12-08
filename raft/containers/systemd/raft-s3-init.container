@@ -19,8 +19,8 @@ RestartSec=5s
 Image=docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z
 Entrypoint=/bin/sh
 Exec=/init.sh
-# 只建私有附件桶。不建 CDN 桶：storageService 在缺少 S3_CDN_BUCKET/CDN_BASE_URL 时
-# 会回落到主桶 + 服务端路由，也就不需要给任何桶开匿名读（见 docs/raft.md）。
+# Private attachments bucket only. No CDN bucket: storageService falls back to the
+# primary bucket + server-side routing when S3_CDN_BUCKET/CDN_BASE_URL are absent, so no bucket needs anonymous read (see docs/raft.md).
 Environment=S3_BUCKETS=raft
 
 Network=raft.network

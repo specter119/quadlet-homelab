@@ -1,19 +1,19 @@
 #!/bin/sh
-# 把镜像内 /sql 的 bootstrap SQL 应用到本机 RisingWave，且可重复执行。
+# Apply the bootstrap SQL under /sql to the local RisingWave; safe to re-run.
 #
-# SQL 在构建期由上游 emitter 生成（见 raft-rw-bootstrap.Containerfile），顺序固定为：
-#   cdc.sql       CREATE SOURCE（psql 参数化）+ CDC 表  ← 要求 PG 侧表已迁移完成
-#   manifest.sql  物化视图 + 索引
-# 上游 infra/risingwave/sql/README.md 明确这些 SQL 不是 PG 迁移、也不能按字母序全跑。
-# 语句本身没有 IF NOT EXISTS，而 RisingWave 的状态是持久化的，所以重启后必须先判断
-# 当前状态，而不是盲目重放。三种状态：
-#   source 不存在                    首次 bootstrap：应用 SQL 并校验
-#   source 存在且必需 relation 齐全  已就绪：直接 exit 0
-#   source 存在但缺 relation         半途失败或视图代际变化：exit 3，需人工重建
-#                                    （流程见 docs/raft.md；容器单元对 3 设了
-#                                    RestartPreventExitStatus，避免无限重试）
+# SQL is generated at build time by the upstream emitter (see raft-rw-bootstrap.Containerfile), in fixed order:
+#   cdc.sql       CREATE SOURCE (psql-parameterized) + CDC tables  <- requires PG tables already migrated
+#   manifest.sql  materialized views + indexes
+# Upstream infra/risingwave/sql/README.md states these SQL files are not PG migrations and must not be run alphabetically.
+# The statements have no IF NOT EXISTS while RisingWave state is persistent, so on restart we must inspect
+# current state instead of blindly replaying. Three states:
+#   source missing                    first bootstrap: apply SQL and verify
+#   source exists with all relations  ready: exit 0
+#   source exists but relations missing  partial failure or view generation change: exit 3, manual rebuild
+#                                    (see docs/raft.md; the unit sets RestartPreventExitStatus for 3
+#                                    to avoid infinite retries)
 #
-# 参数经 psql -v 传入；PG 密码走 psql \getenv（读环境变量），不进入 argv。
+# Parameters are passed via psql -v; the PG password goes through psql \getenv (env var), never argv.
 set -eu
 
 RW_HOST="${RW_HOST:?RW_HOST 必填}"
@@ -35,7 +35,7 @@ for artifact in cdc.sql manifest.sql required_relations.txt; do
   }
 done
 
-# 输出缺失的 relation（每行一个）。LIMIT 0 让「关系不存在」报错，且不读数据。
+# Print missing relations (one per line). LIMIT 0 makes "relation does not exist" error without reading data.
 missing_relations() {
   while IFS= read -r relation; do
     [ -n "$relation" ] || continue
@@ -58,7 +58,7 @@ if [ "$source_count" != "0" ]; then
   exit 3
 fi
 
-# psql 16+ 的 \getenv：把 secret 环境变量注入 psql 变量，避免出现在命令行参数里
+# psql 16+ \getenv: inject the secret env var into a psql variable so it never appears in argv
 printf '\\getenv pg_password CDC_PG_PASSWORD\n' >/tmp/params.sql
 
 echo "[rw-bootstrap] 应用 cdc.sql（CREATE SOURCE + CDC 表）"

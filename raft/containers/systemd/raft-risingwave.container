@@ -1,7 +1,7 @@
 [Unit]
 Description=RisingWave (Raft inbox materialized views)
 PartOf=raft.target
-# CDC 读的是共享 postgres：PG 必须先可服务（其 .container 已 Notify=healthy）
+# CDC reads shared postgres: PG must be serving first (its .container has Notify=healthy)
 After=postgres.service
 Requires=postgres.service
 
@@ -12,24 +12,24 @@ DefaultDependencies=false
 {{/if}}
 [Service]
 Restart=always
-# 冷启动要拉 ~2.9GB 镜像并初始化内嵌 meta(SQLite)+state(LocalFs)
+# Cold start pulls a ~2.9GB image and initializes embedded meta (SQLite) + state (LocalFs)
 TimeoutStartSec=5min
 
 [Container]
-# digest 必须是 manifest list（多架构）而不是某一架构的 image digest：v3.0.3 的
-# arm64 digest 是 ac5dee9f…，在 x86_64 上运行会 Exec format error。
+# The digest must be a multi-arch manifest list, not a single-arch image digest: v3.0.3's
+# arm64 digest is ac5dee9f..., which fails with Exec format error on x86_64.
 Image=docker.io/risingwavelabs/risingwave@sha256:4697d18f2fb5626f1607dfe6db099bd00643dcd734ea68e82d9fb2f6ad620ccf
-# 上游 docker run 示例不带 volume，standalone 默认把 Metadata + State Data 写在
-# ~/.risingwave（容器内 root 的 HOME）；不挂就等于重启即空。
+# The upstream docker run example has no volume; standalone defaults to writing Metadata + State Data
+# under ~/.risingwave (root's HOME in the container), so without a mount everything is lost on restart.
 Network=raft.network
 NetworkAlias=raft-risingwave
 Volume=raft-risingwave-data.volume:/root/.risingwave
 Exec=single_node
 
-# 探 pgwire：TCP accept 不足以证明可服务，但也不该等视图建好（视图由
-# raft-risingwave-bootstrap 负责，若在此等待会与 bootstrap 互锁）。
-# 镜像（Ubuntu）里没有 psql / pg_isready，但有 python3：发 SSLRequest，pgwire 服务就绪时
-# 回一个字节 N（不支持 TLS）或 S，比单纯 TCP connect 多验证了协议层。
+# Probe pgwire: TCP accept alone does not prove service readiness, but we should not wait for views either
+# (raft-risingwave-bootstrap owns them; waiting here would deadlock with bootstrap).
+# The image (Ubuntu) has no psql/pg_isready but has python3: send SSLRequest and pgwire replies
+# one byte N (no TLS) or S when ready, validating the protocol layer beyond a plain TCP connect.
 HealthCmd=python3 -c "import socket,sys;s=socket.create_connection(('127.0.0.1',4566),3);s.sendall(bytes.fromhex('0000000804d2162f'));sys.exit(0 if s.recv(1) in (b'N',b'S') else 1)" || exit 1
 HealthInterval=10s
 HealthTimeout=5s
@@ -40,4 +40,4 @@ Notify=healthy
 # Dozzle group
 Label=dev.dozzle.group=quadlet
 
-# No [Install] - 由 raft-server / raft-risingwave-bootstrap 的 Requires= 拉起
+# No [Install] - started by raft-server / raft-risingwave-bootstrap Requires=

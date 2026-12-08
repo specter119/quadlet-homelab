@@ -20,7 +20,7 @@ Network=feast.network
 Network=traefik.network
 NetworkAlias=feast
 
-# feature_store.yaml 由 dotter 渲染到 ~/.config/feast/，只读挂进工作目录
+# feature_store.yaml is rendered by dotter to ~/.config/feast/ and mounted read-only
 Volume=%h/.config/feast:/repo:ro,Z
 WorkingDir=/repo
 Exec=feast ui --host 0.0.0.0 --port 8888
@@ -33,8 +33,8 @@ Environment=AWS_ALLOW_HTTP=true
 Secret=feast-s3-access-key,type=env,target=AWS_ACCESS_KEY_ID
 Secret=feast-s3-secret-key,type=env,target=AWS_SECRET_ACCESS_KEY
 
-# 镜像里没有 curl/wget，只能用 python 探针；/health 返回空 200。
-# URL 走 argv 而不是写进代码：Quadlet 会把内层引号转义成 \"，sh 解析时报 Unterminated quoted string。
+# No curl/wget in the image; use the python probe. /health returns an empty 200.
+# URL passed via argv, not inline code: Quadlet escapes inner quotes to \" and sh fails with Unterminated quoted string.
 HealthCmd=python3 -c "import sys, urllib.request as u; u.urlopen(sys.argv[1], timeout=3)" http://127.0.0.1:8888/health
 Notify=healthy
 HealthInterval=15s

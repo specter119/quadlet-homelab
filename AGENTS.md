@@ -66,6 +66,8 @@
 
 **不使用 alert 的场景**：纯引用链接（如 `> 官方文档: <url>`）、交叉引用（如 `> 详见 [其他文档](...)`）。
 
+部署文件（unit、drop-in、runtime 脚本、容器内配置、hook）注释用英文；docs/ 等文档用中文。
+
 ## 新建服务检查清单
 
 每次新建微服务时，必须完成以下步骤：
@@ -96,3 +98,5 @@
 1. **默认跳过 `docs/<service>.md`** - 能从 unit 读出的配置不写手册；仅有跨组件特殊耦合时才建，且只写 delta。
 
 1. **配置 Traefik labels** - 见 [docs/quadlet.md](docs/quadlet.md#%E5%8D%95%E5%AE%B9%E5%99%A8%E6%9C%8D%E5%8A%A1%E6%A8%A1%E6%9D%BF)
+
+1. **接入共享基础设施** - 有自己网络且依赖 postgres / silo / garage 的服务，按 [docs/quadlet.md](docs/quadlet.md#%E6%8E%A5%E5%85%A5%E5%85%B1%E4%BA%AB%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BDdrop-in) 提供 `<infra>.container.d/<service>.conf`

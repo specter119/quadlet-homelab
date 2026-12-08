@@ -20,7 +20,7 @@ Network=mlflow.network
 Network=traefik.network
 NetworkAlias=mlflow
 
-# 镜像无 ENTRYPOINT（Cmd=python3），必须显式给 Exec；所有选项都从上面的环境变量读取
+# Image has no ENTRYPOINT (Cmd=python3); Exec is required. All options come from the env vars above
 Exec=mlflow server
 
 # --- Backend store (shared postgres) ---
@@ -33,18 +33,18 @@ Environment=MLFLOW_SERVE_ARTIFACTS=true
 Environment=MLFLOW_ARTIFACTS_DESTINATION=s3://mlflow/
 Environment=MLFLOW_S3_ENDPOINT_URL=http://silo:9000
 Environment=AWS_DEFAULT_REGION=us-east-1
-# MLflow 用 boto3 的 addressing_style 控制 path-style；AWS_S3_FORCE_PATH_STYLE 不被读取
+# MLflow uses boto3 addressing_style for path-style; AWS_S3_FORCE_PATH_STYLE is ignored
 Environment=MLFLOW_BOTO_CLIENT_ADDRESSING_STYLE=path
 Secret=mlflow-s3-access-key,type=env,target=AWS_ACCESS_KEY_ID
 Secret=mlflow-s3-secret-key,type=env,target=AWS_SECRET_ACCESS_KEY
 
-# --- Host header allowlist（不用 "*"） ---
+# --- Host header allowlist (no "*") ---
 Environment=MLFLOW_SERVER_ALLOWED_HOSTS=mlflow.{{domain}},mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1:5000
-# 浏览器的 POST 带 Origin，非 localhost 来源默认被 fastapi_security 拦成 403
+# Browser POSTs carry Origin; non-localhost origins are blocked as 403 by fastapi_security by default
 Environment=MLFLOW_SERVER_CORS_ALLOWED_ORIGINS=https://mlflow.{{domain}}
 
-# 镜像里没有 curl/wget，只能用 python 探针；/health 返回 "OK"。
-# URL 走 argv 而不是写进代码：Quadlet 会把内层引号转义成 \"，sh 解析时报 Unterminated quoted string。
+# No curl/wget in the image; use the python probe. /health returns "OK".
+# URL passed via argv, not inline code: Quadlet escapes inner quotes to \" and sh fails with Unterminated quoted string.
 HealthCmd=python3 -c "import sys, urllib.request as u; u.urlopen(sys.argv[1], timeout=3)" http://127.0.0.1:5000/health
 Notify=healthy
 HealthInterval=15s
