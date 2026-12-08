@@ -1,5 +1,5 @@
 [Unit]
-Description=Strata LLM Server (Qwen4-35B-A3B)
+Description=Strata LLM Server
 After=traefik.service
 Wants=traefik.service
 
@@ -39,11 +39,8 @@ StopTimeout=120
 # Strata refuses to serve beyond loopback without a key; read it with: podman secret inspect --showsecret strata-api-key
 Secret=strata-api-key,type=env,target=API_KEY
 
-# PLE table precision (Q8/Q4) is picked from free RAM, and Q8 needs ~26 GiB, so keep the native server stopped
-Environment=FAMILY=qwen4-35b-a3b
-Environment=MODEL=ultra
-Environment=CONTEXT=128k
-Environment=KV=int8
+# Model and run settings (FAMILY, MODEL, CONTEXT, KV, ...) come from the dotfiles env file; the entrypoint saves them into the preset in /data
+EnvironmentFile=%h/.config/strata/strata.env
 
 # Enable GPU only when the host exposes NVIDIA devices at deploy time; WSL keeps nvidia-smi in /usr/lib/wsl/lib
 {{#if (command_success "PATH=$PATH:/usr/lib/wsl/lib nvidia-smi -L >/dev/null 2>&1")}}
