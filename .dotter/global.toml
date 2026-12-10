@@ -151,3 +151,6 @@ feast = '~/.config'
 [feast.files.'feast/feast']
 target = '~/.config/feast'
 type = 'template'
+
+[tachyon.files]
+tachyon = '~/.config'

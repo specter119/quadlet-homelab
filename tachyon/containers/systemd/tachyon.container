@@ -1,0 +1,54 @@
+[Unit]
+Description=Tachyon Geocoder
+After=traefik.service
+Wants=traefik.service
+
+{{#if (command_success "uname -r | grep -qi wsl")}}
+[Quadlet]
+DefaultDependencies=false
+
+{{/if}}
+[Service]
+ExecStartPre=/usr/bin/mkdir -p %D/tachyon
+Restart=always
+
+[Container]
+{{#if (command_success "timedatectl show -p Timezone --value")}}
+Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
+{{/if}}
+# Pinned to the minor tag: the served .idx shards are built by the same binary, so a silent
+# upgrade could outrun an existing /data directory.
+Image=ghcr.io/marselnenaj/tachyon:0.1
+Network=traefik.network
+
+# Shards are built separately and served read-only; new files in this directory are hot-swapped
+# within 30s. The image runs as uid 65534, which rootless Podman maps to a subuid, not to the host
+# user, so the shard files must stay world-readable (default umask 022 is enough).
+# Build example:
+#   zstd -dc photon-dump-latest.jsonl.zst | podman run --rm -i -v %D/tachyon:/data ghcr.io/marselnenaj/tachyon:0.1 build --dump - --out /data
+Volume=%D/tachyon:/data:ro
+
+# Dozzle group
+Label=dev.dozzle.group=quadlet
+
+# Traefik labels
+Label=traefik.enable=true
+Label=traefik.docker.network=systemd-traefik
+
+# HTTP -> HTTPS redirect
+Label=traefik.http.routers.tachyon-http.entrypoints=http
+Label=traefik.http.routers.tachyon-http.middlewares=redir-https@file
+Label=traefik.http.routers.tachyon-http.rule=Host(`tachyon.{{domain}}`)
+Label=traefik.http.routers.tachyon-http.service=noop@internal
+
+# HTTPS
+Label=traefik.http.routers.tachyon-https.entrypoints=https
+Label=traefik.http.routers.tachyon-https.tls=true
+Label=traefik.http.routers.tachyon-https.middlewares=compress@file
+Label=traefik.http.routers.tachyon-https.rule=Host(`tachyon.{{domain}}`)
+Label=traefik.http.services.tachyon.loadbalancer.server.port=8789
+
+{{#if (contains autostart_services "tachyon")}}
+[Install]
+WantedBy=default.target
+{{/if}}

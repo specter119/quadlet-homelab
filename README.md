@@ -42,6 +42,7 @@
 | Suwayomi         | 漫画服务器（Suwayomi，兼容 Tachidesk 扩展）                                |
 | MLflow           | ML 实验追踪与模型注册（Tracking Server + Artifact 存储）                   |
 | Feast            | 特征库（Feature Store）Web UI，只读特征目录（共享 Silo 上的 registry）     |
+| Tachyon          | 离线地理编码服务（Photon 兼容 API，按需启动）                              |
 
 ## 文档入口
 
