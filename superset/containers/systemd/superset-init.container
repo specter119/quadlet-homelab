@@ -15,6 +15,8 @@ RemainAfterExit=yes
 
 [Container]
 Image=docker.io/apache/superset:6.0.0-dev
+# Pull here so migrations run on the same image the app starts with
+Pull=newer
 Network=superset.network
 
 Secret=superset-database-url,type=env,target=DATABASE_URL

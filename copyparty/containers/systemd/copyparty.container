@@ -16,7 +16,7 @@ Restart=always
 Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
 {{/if}}
 Image=docker.io/copyparty/ac
-Pull=newer
+AutoUpdate=registry
 NoNewPrivileges=true
 Network=traefik.network
 

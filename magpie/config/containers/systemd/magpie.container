@@ -14,7 +14,7 @@ Restart=always
 
 [Container]
 Image=ghcr.io/yetone/magpie:latest
-Pull=newer
+AutoUpdate=registry
 Network=traefik.network
 UserNS=keep-id:uid=65532,gid=65532
 User=65532:65532

@@ -18,7 +18,7 @@ podman secret ls --format '\{{.Name}}'
 
 - `pre_deploy.sh`：初始化 Podman secrets（读取 `.dotter/secrets/*.conf`），并检查
   `traefik.trusted_source_ranges` 的 global/local 约定；范围检查只输出 warning，不阻断部署
-- `post_deploy.sh`：`systemctl --user daemon-reload`
+- `post_deploy.sh`：`systemctl --user daemon-reload`；按 `podman-auto-update` package 是否启用，启动或停止 `podman-auto-update.timer`
 
 > [!NOTE]
 > hook 脚本不负责补写 Dotter 变量默认值。变量来源、覆盖规则与 namespaced table 约定统一见 [docs/dotter.md](dotter.md)。

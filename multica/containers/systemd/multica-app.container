@@ -14,7 +14,7 @@ Restart=always
 
 [Container]
 Image=ghcr.io/multica-ai/multica-web:latest
-Pull=newer
+AutoUpdate=registry
 Network=multica.network
 Network=traefik.network
 

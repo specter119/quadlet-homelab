@@ -18,7 +18,7 @@ Restart=always
 Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
 {{/if}}
 Image=ghcr.io/moontechlab/lunatv:latest
-Pull=newer
+AutoUpdate=registry
 Network=lunatv.network
 Network=traefik.network
 

@@ -3,6 +3,42 @@
 > [!IMPORTANT]
 > 本文定义项目里的默认 Quadlet 模板。若某个服务只是套用这里的默认模式，不要在 `docs/<service>.md` 重复抄写；服务文档只记录偏离默认模板的差异。
 
+## 宿主 Podman
+
+发行版自带 Podman 6 时（如 Arch Linux）直接安装系统包，本节其余内容不适用。Debian 13 只有 Podman 5.4，改用 nix profile 安装（`nix profile install nixpkgs#podman`），辅助程序随包在 `~/.nix-profile/libexec/podman`。宿主仍需发行版的 `uidmap`、`golang-github-containers-common`、`golang-github-containers-image`（提供 `/etc/containers/` 下的 policy 和 registries），以及当前用户在 `/etc/subuid`、`/etc/subgid` 里的范围。
+
+让 systemd 用上 nix 的 Quadlet generator 和 podman user unit：
+
+```ini
+# ~/.config/systemd/user.conf
+[Manager]
+# Trailing ':' keeps the default generator dirs.
+ManagerEnvironment=SYSTEMD_GENERATOR_PATH=%h/.config/systemd/user-generators:
+```
+
+```bash
+mkdir -p ~/.config/systemd/user-generators ~/.config/systemd/user/sockets.target.wants
+ln -sf ~/.nix-profile/libexec/podman/quadlet ~/.config/systemd/user-generators/podman-user-generator
+for u in ~/.nix-profile/share/systemd/user/podman*; do ln -sf "$u" ~/.config/systemd/user/; done
+ln -sf ../podman.socket ~/.config/systemd/user/sockets.target.wants/podman.socket
+systemctl --user daemon-reexec   # 重新读取 user.conf
+systemctl --user start podman.socket
+```
+
+```ini
+# ~/.config/containers/storage.conf
+[storage]
+driver = "overlay"
+```
+
+用户级 `storage.conf` 会替换 `/usr/share/containers/storage.conf`；不写路径即用 rootless 默认的 `~/.local/share/containers/storage`（没有这个文件时 Podman 6 会套用 rootful 路径而报权限错误）。`podman info --format '{{.Store.GraphRoot}}'` 应在家目录下。
+
+> [!IMPORTANT]
+> 生成的 unit 里 podman 是 `/nix/store` 绝对路径。`nix profile upgrade` 后，在 `nix-collect-garbage` 之前 `daemon-reload` 并重启容器 unit。
+
+> [!TIP]
+> 从发行版 podman 切换后若容器间 DNS 失败，停掉旧版残留的 `aardvark-dns`、`catatonit`，删除 `$XDG_RUNTIME_DIR/containers/networks/aardvark-dns/aardvark.pid`，再 `podman network reload --all`。
+
 ## 文件类型
 
 | 扩展名       | 用途       | 部署位置                        |
@@ -223,7 +259,7 @@ Restart=always
 Environment=TZ=\{{command_output "timedatectl show -p Timezone --value"}}
 \{{/if}}
 Image=<image>
-# Pull=newer
+# AutoUpdate=registry
 Network=traefik.network
 
 # Dozzle group
@@ -264,7 +300,10 @@ WantedBy=default.target
 
 **可选配置**：
 
-- `Pull=newer`: 启动时检查镜像更新，有新版本自动拉取（适合追 latest 的服务）
+- `AutoUpdate=registry`：追浮动 tag 的服务加这一行（`Image=` 写完整 registry 前缀）。`podman auto-update` 拉到新镜像后经 systemd 重启 unit，起不来则回滚。label 在容器重建后生效。
+- 带迁移 oneshot 的栈（如 Superset）把 `Pull=newer` 放在迁移单元上，重启整个 target 升级，迁移和应用用同一个镜像。`Pull=newer` 和 `AutoUpdate=` 不要同时用，前者会把回滚掉的镜像重新拉回来。
+
+在 `local.toml` 启用 `podman-auto-update` package 即开启 Podman 的每日更新 timer；`podman auto-update --dry-run` 查看待更新容器，`systemctl --user start podman-auto-update.service` 立即执行。容器的重启和更新都走 systemd；Docker 兼容 API（如 Dozzle 的按钮）会绕开 unit，见 [podman#28589](https://github.com/podman-container-tools/podman/issues/28589)。
 
 ## GPU 注入
 

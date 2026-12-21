@@ -15,7 +15,7 @@ Restart=always
 [Container]
 # The -full variant includes psycopg2 and boto3 required for Postgres backend store and S3 artifacts
 Image=ghcr.io/mlflow/mlflow:latest-full
-Pull=newer
+AutoUpdate=registry
 Network=mlflow.network
 Network=traefik.network
 NetworkAlias=mlflow

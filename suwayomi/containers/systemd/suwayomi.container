@@ -17,7 +17,7 @@ Restart=always
 Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
 {{/if}}
 Image=ghcr.io/suwayomi/suwayomi-server:preview
-Pull=newer
+AutoUpdate=registry
 UserNS=keep-id
 Network=traefik.network
 

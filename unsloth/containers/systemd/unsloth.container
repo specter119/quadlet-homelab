@@ -17,7 +17,7 @@ Restart=always
 Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
 {{/if}}
 Image=docker.io/unsloth/unsloth
-Pull=newer
+AutoUpdate=registry
 Network=traefik.network
 
 Secret=unsloth-jupyter-password,type=env,target=JUPYTER_PASSWORD

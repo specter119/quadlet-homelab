@@ -43,6 +43,9 @@ langfuse = '~/.config'
 [dozzle.files]
 dozzle = '~/.config'
 
+[podman-auto-update.files]
+podman-auto-update = '~/.config'
+
 [omnivore]
 depends = ["postgres", "silo"]
 

@@ -29,6 +29,7 @@
 ## 冷启动入口（最小流程）
 
 1. 启用 linger：`sudo loginctl enable-linger $USER`
+1. 按 [`docs/quadlet.md`](docs/quadlet.md#%E5%AE%BF%E4%B8%BB-podman) 安装 Podman 6
 1. 初始化 dotter 本地配置：`dotter init`
 1. 按 [`docs/dotter.md`](docs/dotter.md) 设置本机变量
 1. 按 [`docs/traefik.md`](docs/traefik.md) 完成 SSL、低端口和本机 DNS

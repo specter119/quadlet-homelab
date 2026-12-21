@@ -28,7 +28,7 @@ Secret=langfuse-s3-secret-key,type=env,target=LANGFUSE_S3_MEDIA_UPLOAD_SECRET_AC
 Secret=langfuse-s3-access-key,type=env,target=LANGFUSE_S3_BATCH_EXPORT_ACCESS_KEY_ID
 Secret=langfuse-s3-secret-key,type=env,target=LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY
 
-Pull=newer
+AutoUpdate=registry
 Network=langfuse.network
 
 # Auth

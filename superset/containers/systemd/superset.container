@@ -14,7 +14,6 @@ Restart=always
 
 [Container]
 Image=docker.io/apache/superset:6.0.0-dev
-Pull=newer
 Network=superset.network
 Network=traefik.network
 

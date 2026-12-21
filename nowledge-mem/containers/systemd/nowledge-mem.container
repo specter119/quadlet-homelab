@@ -20,7 +20,7 @@ Restart=always
 Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
 {{/if}}
 Image=docker.io/nowledgelabs/mem
-Pull=newer
+AutoUpdate=registry
 UserNS=keep-id:uid=10001,gid=10001
 NoNewPrivileges=true
 Network=traefik.network

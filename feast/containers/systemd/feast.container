@@ -15,7 +15,7 @@ Restart=always
 [Container]
 # Follow upstream latest rolling tag for read-only UI
 Image=quay.io/feastdev/feature-server:latest
-Pull=newer
+AutoUpdate=registry
 Network=feast.network
 Network=traefik.network
 NetworkAlias=feast

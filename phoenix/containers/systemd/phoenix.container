@@ -13,7 +13,7 @@ Restart=always
 
 [Container]
 Image=docker.io/arizephoenix/phoenix:latest
-Pull=newer
+AutoUpdate=registry
 Network=traefik.network
 
 {{#if (command_success "timedatectl show -p Timezone --value")}}

@@ -12,7 +12,7 @@ Restart=always
 
 [Container]
 Image=docker.io/apache/kvrocks:latest
-Pull=newer
+AutoUpdate=registry
 Network=lunatv.network
 NetworkAlias=kvrocks
 Volume=lunatv-kvrocks-data.volume:/var/lib/kvrocks/db:Z

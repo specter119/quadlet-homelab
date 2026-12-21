@@ -19,7 +19,7 @@ TimeoutStopSec=150
 Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
 {{/if}}
 Image=ghcr.io/niko1221/strata:latest-cuda13
-Pull=newer
+AutoUpdate=registry
 Network=traefik.network
 
 # Other containers (magpie) use http://strata:8080/v1; the loopback host port is for host-side clients
