@@ -16,14 +16,21 @@ Restart=always
 Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
 {{/if}}
 Image=docker.io/amir20/dozzle:latest
-Pull=newer
+AutoUpdate=registry
 Network=traefik.network
 
 # Podman socket for container discovery
 Volume=%t/podman/podman.sock:/var/run/docker.sock:ro
 
-# Enable container actions (start/stop/restart)
-Environment=DOZZLE_ENABLE_ACTIONS=true
+# Trust the host CA bundle so Dozzle Cloud token exchange works behind a TLS-intercepting proxy
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+
+# Settings and Dozzle Cloud pairing (cloud.yml) live in /data
+Volume=dozzle-data.volume:/data
+
+# systemd owns the container lifecycle; set explicitly so a persisted dozzle.yml cannot enable actions
+Environment=DOZZLE_ENABLE_ACTIONS=false
+Environment=DOZZLE_IMAGE_CHECK_MODE=automatic
 
 # Dozzle group
 Label=dev.dozzle.group=quadlet
