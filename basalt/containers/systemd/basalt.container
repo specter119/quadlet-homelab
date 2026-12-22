@@ -1,0 +1,72 @@
+[Unit]
+Description=Basalt LLM Server
+After=traefik.service basalt-prepare.service
+Wants=traefik.service
+Requires=basalt-prepare.service
+
+{{#if (command_success "uname -r | grep -qi wsl")}}
+[Quadlet]
+DefaultDependencies=false
+
+{{/if}}
+[Service]
+ExecStartPre=/usr/bin/mkdir -p %D/basalt/data %D/basalt/models
+Restart=always
+TimeoutStartSec=20min
+TimeoutStopSec=150
+
+[Container]
+{{#if (command_success "timedatectl show -p Timezone --value")}}
+Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
+{{/if}}
+Image=localhost/basalt:latest
+Pull=never
+Network=traefik.network
+
+# Other containers such as Magpie use http://basalt:8080/v1; host clients use 127.0.0.1:8080, the one local LLM endpoint.
+NetworkAlias=basalt
+PublishPort=127.0.0.1:8080:8080
+
+# The image runs as uid/gid 1000, so keep-id makes the host-owned data and model mounts usable.
+UserNS=keep-id:uid=1000,gid=1000
+ReadOnly=true
+Tmpfs=/tmp
+DropCapability=ALL
+NoNewPrivileges=true
+# PidsLimit counts threads; Basalt's CPU pool uses one thread per physical core.
+PidsLimit=2048
+
+Volume=%D/basalt/data:/data:Z
+# Model packs (.basalt) are placed here by hand; basalt_config.json names the file under /models.
+Volume=%D/basalt/models:/models:ro,Z
+Volume=%h/.config/basalt/basalt_config.json:/data/basalt_config.json:ro,Z
+
+# Keep the default target: with ReadOnly=true crun cannot create a custom mount point under /run/secrets.
+Secret=basalt-api-key,type=mount,uid=1000,gid=1000,mode=0400
+Exec=--api-key-file /run/secrets/basalt-api-key
+
+# Basalt requires a Blackwell GPU; on WSL, never install a Linux NVIDIA driver package in the distro, because it SIGSEGVs in cudaGetDeviceCount.
+PodmanArgs=--gpus all
+StopTimeout=120
+
+# Dozzle group
+Label=dev.dozzle.group=quadlet
+
+# Traefik labels
+Label=traefik.enable=true
+Label=traefik.docker.network=systemd-traefik
+Label=traefik.http.routers.basalt-http.entrypoints=http
+Label=traefik.http.routers.basalt-http.middlewares=redir-https@file
+Label=traefik.http.routers.basalt-http.rule=Host(`basalt.{{domain}}`)
+Label=traefik.http.routers.basalt-http.service=noop@internal
+Label=traefik.http.routers.basalt-https.entrypoints=https
+Label=traefik.http.routers.basalt-https.tls=true
+Label=traefik.http.routers.basalt-https.middlewares=compress@file
+Label=traefik.http.routers.basalt-https.rule=Host(`basalt.{{domain}}`)
+Label=traefik.http.routers.basalt-https.service=basalt@docker
+Label=traefik.http.services.basalt.loadbalancer.server.port=8080
+
+{{#if (contains autostart_services "basalt")}}
+[Install]
+WantedBy=default.target
+{{/if}}

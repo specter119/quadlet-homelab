@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "models": [
+    {
+      "model": "/models/Muse-Glimmer-1.5-30B-NVFP4.basalt",
+      "alias": "muse-glimmer-1.5",
+      "kv": "int8",
+      "max-context": 1048576,
+      "max-running": 4,
+      "vram-reserve-mib": 4096,
+      "vision": "dynamic",
+      "conversation-cache-mib": 16384,
+      "conversation-cache-disk-mib": 32768
+    }
+  ],
+  "server": {
+    "port": 8080,
+    "allowed-host": ["basalt", "basalt.{{domain}}"]
+  }
+}

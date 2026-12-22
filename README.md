@@ -33,6 +33,7 @@
 | LunaTV           | 影视聚合播放器                                                             |
 | Unsloth          | GPU Notebook / LLM 实验环境                                                |
 | Strata           | 本地 MoE LLM 推理服务（OpenAI 兼容 API）                                   |
+| Basalt           | 本地 LLM 推理服务（Blackwell，OpenAI/Anthropic 兼容 API）                  |
 | Multica          | AI Agent 协作看板与 Runtime 管理平台                                       |
 | Nowledge Mem     | 个人记忆与上下文管理服务（官方镜像 nowledgelabs/mem）                      |
 | Phoenix          | LLM tracing / eval 可观测性（OTLP host ingress 按需启用）                  |

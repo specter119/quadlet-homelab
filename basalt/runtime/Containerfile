@@ -1,0 +1,63 @@
+# Runtime image for the prebuilt Basalt release archive: nothing is compiled here.
+# The archive carries the engine binaries (CUDA runtime linked in); this image adds
+# only what the archive leaves to the host: cuBLAS 13, FFmpeg runtime libraries for
+# video input, and the server's Python venv. The driver comes from the host GPU hook.
+ARG BASE_IMAGE=ghcr.io/astral-sh/uv:python3.13-trixie-slim
+FROM ${BASE_IMAGE}
+
+# Tested together; nvidia-cublas depends on an unversioned nvidia-cuda-nvrtc.
+ARG CUBLAS_PACKAGES="nvidia-cublas==13.11.0.59 nvidia-cuda-nvrtc==13.5.79"
+
+# Optional apt sources (deb822) arrive as a secret, used for this step only, so a
+# mirror URL never lands in a layer or the image history.
+RUN --mount=type=secret,id=hostca,target=/run/secrets/hostca,mode=0444 \
+    --mount=type=secret,id=aptsources,target=/run/secrets/apt.sources,mode=0444 \
+    cp /etc/apt/sources.list.d/debian.sources /tmp/debian.sources.orig \
+    && if [ -s /run/secrets/apt.sources ]; then \
+        cp /run/secrets/apt.sources /etc/apt/sources.list.d/debian.sources; \
+    fi \
+    && apt-get -o Acquire::https::CaInfo=/run/secrets/hostca update \
+    && apt-get -o Acquire::https::CaInfo=/run/secrets/hostca install -y --no-install-recommends \
+        ca-certificates libavcodec61 libavformat61 libavutil59 libswscale8 \
+    && mv /tmp/debian.sources.orig /etc/apt/sources.list.d/debian.sources \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY basalt /opt/basalt
+WORKDIR /opt/basalt
+
+# uv.lock pins pypi.org; exporting it keeps the pinned versions and hashes while the
+# host's uv config and netrc (secrets, possibly empty) pick the index and its credentials.
+RUN --mount=type=secret,id=hostca,target=/run/secrets/hostca,mode=0444 \
+    --mount=type=secret,id=uvconfig,target=/run/secrets/uv.toml,mode=0444 \
+    --mount=type=secret,id=netrc,target=/run/secrets/netrc,mode=0400 \
+    export SSL_CERT_FILE=/run/secrets/hostca UV_CONFIG_FILE=/run/secrets/uv.toml NETRC=/run/secrets/netrc \
+        UV_NO_CACHE=1 UV_PYTHON_DOWNLOADS=never \
+    && uv export --frozen --no-dev --no-emit-project --format requirements-txt -o /tmp/requirements.txt \
+    && uv venv --python /usr/local/bin/python3 .venv \
+    && uv pip install --python .venv --require-hashes -r /tmp/requirements.txt \
+    && uv pip install --python .venv ${CUBLAS_PACKAGES} \
+    && find /opt/basalt/.venv -name 'libcublas.so.13' -printf '%h\n' > /etc/ld.so.conf.d/basalt-cublas.conf \
+    && ldconfig \
+    && ldconfig -p | grep -q 'libcublas\.so\.13 ' \
+    && ldconfig -p | grep -q 'libcublasLt\.so\.13 ' \
+    && rm /tmp/requirements.txt
+
+# The tree is read-only at run time, so bytecode is compiled now.
+RUN python3 -m compileall -q -j 0 --invalidation-mode unchecked-hash \
+        /opt/basalt/serve /opt/basalt/tools /opt/basalt/.venv/lib
+
+RUN groupadd --gid 1000 basalt \
+    && useradd --uid 1000 --gid basalt --home-dir /data --no-create-home --shell /usr/sbin/nologin basalt \
+    && mkdir -p /data /models \
+    && chown basalt:basalt /data
+
+ENV HOME=/data \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH=/opt/basalt/bin:$PATH
+
+USER 1000:1000
+EXPOSE 8080
+
+# Same entrypoint as the upstream Dockerfile, so the quadlet's Exec= keeps working.
+ENTRYPOINT ["basalt", "serve", "--config", "/data/basalt_config.json", "--host", "0.0.0.0"]

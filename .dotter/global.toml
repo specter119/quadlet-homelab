@@ -79,6 +79,17 @@ unsloth = '~/.config'
 [unsloth.variables.unsloth]
 volumes = []
 
+[basalt]
+depends = ["traefik"]
+
+[basalt.files]
+basalt = '~/.config'
+'basalt/runtime' = '~/.local/opt/basalt'
+
+[basalt.variables.basalt]
+# Release tag of the prebuilt archive; changing it requires rerunning basalt-prepare.service.
+version = "v0.10.0"
+
 [strata.files]
 strata = '~/.config'
 
