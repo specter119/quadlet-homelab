@@ -24,8 +24,8 @@ Network=traefik.network
 # Shards are built separately and served read-only; new files in this directory are hot-swapped
 # within 30s. The image runs as uid 65534, which rootless Podman maps to a subuid, not to the host
 # user, so the shard files must stay world-readable (default umask 022 is enough).
-# Build example:
-#   zstd -dc photon-dump-latest.jsonl.zst | podman run --rm -i -v %D/tachyon:/data ghcr.io/marselnenaj/tachyon:0.1 build --dump - --out /data
+# Build as container root (= host user) so it can write the host-owned directory; drop --world for a country dump:
+#   zstd -dc photon-dump-planet-1.0-latest.jsonl.zst | podman run --rm -i --user 0 -v %D/tachyon:/data ghcr.io/marselnenaj/tachyon:0.1 build --dump - --out /data --world
 Volume=%D/tachyon:/data:ro
 
 # Dozzle group
