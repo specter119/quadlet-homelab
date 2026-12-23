@@ -171,9 +171,3 @@ type = 'template'
 
 [tachyon.files]
 tachyon = '~/.config'
-
-[eta]
-depends = ["traefik"]
-
-[eta.files]
-eta = '~/.config'
