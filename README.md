@@ -9,16 +9,17 @@
 
 ### 基础服务
 
-| 服务               | 说明                                                   |
-| ------------------ | ------------------------------------------------------ |
-| Tailscale          | 远程访问 homelab（Split DNS）                          |
-| Traefik            | 反向代理，统一域名访问，自动 HTTPS                     |
-| PostgreSQL         | 共享数据库 (pgvector)，供 Langfuse/Plane/Omnivore 使用 |
-| Silo               | 共享 S3 存储，供 Langfuse/Plane/Omnivore 使用          |
-| Garage             | 历史 S3 存储，已不再被依赖                             |
-| Dozzle             | 容器日志查看器                                         |
-| Podman Auto-Update | 启用 Podman 每日镜像更新 timer                         |
-| Log Notify         | 按服务声明的日志正则触发桌面通知（如验证码）           |
+| 服务               | 说明                                                               |
+| ------------------ | ------------------------------------------------------------------ |
+| Tailscale          | 远程访问 homelab（Split DNS）                                      |
+| Traefik            | 反向代理，统一域名访问，自动 HTTPS                                 |
+| PostgreSQL         | 共享数据库 (pgvector)，供 Langfuse/Plane/Omnivore 使用             |
+| Silo               | 共享 S3 存储，供 Langfuse/Plane/Omnivore 使用                      |
+| Garage             | 历史 S3 存储，已不再被依赖                                         |
+| Dozzle             | 容器日志查看器                                                     |
+| Arcane             | 容器管理 UI：经 systemd 重启 Quadlet 服务、触发 Podman auto-update |
+| Podman Auto-Update | 启用 Podman 每日镜像更新 timer                                     |
+| Log Notify         | 按服务声明的日志正则触发桌面通知（如验证码）                       |
 
 ### 业务服务
 

@@ -43,6 +43,9 @@ langfuse = '~/.config'
 [dozzle.files]
 dozzle = '~/.config'
 
+[arcane.files]
+arcane = '~/.config'
+
 [podman-auto-update.files]
 podman-auto-update = '~/.config'
 

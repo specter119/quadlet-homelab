@@ -1,0 +1,78 @@
+[Unit]
+Description=Arcane - Container Manager
+Documentation=https://getarcane.app/docs/podman/setup
+After=traefik.service podman.socket
+Wants=traefik.service
+Requires=podman.socket
+
+{{#if (command_success "uname -r | grep -qi wsl")}}
+[Quadlet]
+DefaultDependencies=false
+
+{{/if}}
+[Service]
+Restart=always
+TimeoutStartSec=15min
+
+[Container]
+{{#if (command_success "timedatectl show -p Timezone --value")}}
+Environment=TZ={{command_output "timedatectl show -p Timezone --value"}}
+{{/if}}
+Image=ghcr.io/getarcaneapp/manager:latest
+AutoUpdate=registry
+Network=traefik.network
+PodmanArgs=--cgroupns=host
+SecurityLabelDisable=true
+
+# Start as root, drop to PUID/PGID; keep-id so the session bus accepts our UID
+User=0:0
+UserNS=keep-id
+Environment=PUID=%U
+Environment=PGID=%G
+
+# Podman API (rw: Quadlet listing, auto-update) and user systemd bus (unit start/stop/restart)
+Volume=%t/podman/podman.sock:/var/run/docker.sock
+Volume=%t/bus:%t/bus
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus
+
+# Trust the host CA bundle for outbound calls behind the TLS-intercepting proxy
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+
+Volume=arcane-data.volume:/app/data
+Secret=arcane-encryption-key,type=env,target=ARCANE_ENCRYPTION_KEY
+
+Environment=ARCANE_APP_URL=https://arcane.{{domain}}
+Environment=ARCANE_DEFAULT_ADMIN_USERNAME={{arcane.admin_username}}
+# Podman's default network pool; traefik.network gets its subnet from it
+Environment=ARCANE_TRUSTED_PROXIES=10.89.0.0/16
+Environment=ARCANE_ANALYTICS_ENABLED=false
+
+HealthCmd=["./arcane","health","--timeout","2s"]
+HealthInterval=10s
+HealthTimeout=3s
+HealthRetries=5
+HealthStartPeriod=15s
+Notify=healthy
+
+# Dozzle group
+Label=dev.dozzle.group=quadlet
+
+# Traefik labels
+Label=traefik.enable=true
+Label=traefik.docker.network=systemd-traefik
+
+# HTTP -> HTTPS redirect
+Label=traefik.http.routers.arcane-http.entrypoints=http
+Label=traefik.http.routers.arcane-http.middlewares=redir-https@file
+Label=traefik.http.routers.arcane-http.rule=Host(`arcane.{{domain}}`)
+Label=traefik.http.routers.arcane-http.service=noop@internal
+
+# HTTPS
+Label=traefik.http.routers.arcane-https.entrypoints=https
+Label=traefik.http.routers.arcane-https.tls=true
+Label=traefik.http.routers.arcane-https.middlewares=compress@file
+Label=traefik.http.routers.arcane-https.rule=Host(`arcane.{{domain}}`)
+Label=traefik.http.services.arcane.loadbalancer.server.port=3552
+
+[Install]
+WantedBy=default.target

@@ -87,6 +87,7 @@ nested_value = { key_b = "overridden" }
 | `traefik.trusted_source_ranges` | array of strings | `global + local` | 共享 `homelab-internal@file` middleware 的客户端 CIDR；global 放常用 LAN，local 显式覆盖为本机范围                                                                                                               |
 | `marimo.volumes`                | array of strings | `global + local` | Marimo 额外挂载；每项直接渲染为一行 `Volume=`                                                                                                                                                                    |
 | `unsloth.volumes`               | array of strings | `global + local` | Unsloth 额外挂载；每项直接渲染为一行 `Volume=`                                                                                                                                                                   |
+| `arcane.admin_username`         | string           | `local`          | Arcane 初始管理员用户名，启用 arcane 时必须在 `.dotter/local.toml` 定义；只在数据库为空时生效                                                                                                                    |
 | `deepseek-harness.volumes`      | array of strings | `global + local` | DeepSeek Harness 额外挂载；每项直接渲染为一行 `Volume=`                                                                                                                                                          |
 
 ## 共享变量

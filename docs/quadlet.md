@@ -303,7 +303,7 @@ WantedBy=default.target
 - `AutoUpdate=registry`：追浮动 tag 的服务加这一行（`Image=` 写完整 registry 前缀）。`podman auto-update` 拉到新镜像后经 systemd 重启 unit，起不来则回滚。label 在容器重建后生效。
 - 带迁移 oneshot 的栈（如 Superset）把 `Pull=newer` 放在迁移单元上，重启整个 target 升级，迁移和应用用同一个镜像。`Pull=newer` 和 `AutoUpdate=` 不要同时用，前者会把回滚掉的镜像重新拉回来。
 
-在 `local.toml` 启用 `podman-auto-update` package 即开启 Podman 的每日更新 timer；`podman auto-update --dry-run` 查看待更新容器，`systemctl --user start podman-auto-update.service` 立即执行。容器的重启和更新都走 systemd；Docker 兼容 API（如 Dozzle 的按钮）会绕开 unit，见 [podman#28589](https://github.com/podman-container-tools/podman/issues/28589)。
+在 `local.toml` 启用 `podman-auto-update` package 即开启 Podman 的每日更新 timer；`podman auto-update --dry-run` 查看待更新容器，`systemctl --user start podman-auto-update.service` 立即执行。在 Web 界面重启 Quadlet 服务或触发 Podman auto-update 用 Arcane，它经 systemd 和 Podman API 操作，自带的更新器会跳过 Quadlet 容器；Docker 兼容 API（如 Dozzle 的按钮）会绕开 unit，见 [podman#28589](https://github.com/podman-container-tools/podman/issues/28589)。
 
 ## GPU 注入
 
