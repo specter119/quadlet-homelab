@@ -525,11 +525,13 @@ Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
 
 ### 非 root 镜像的卷权限映射（UserNS）
 
-镜像以非 root UID 运行（如 Magpie UID `65532`、Nowledge Mem UID `10001`）时，裸 `UserNS=keep-id` 仅映射宿主当前 UID 到容器内同名 UID，导致容器进程无权写挂载卷。需显式映射目标 UID/GID：
+镜像以非 root UID 运行且该 UID 与宿主用户 UID 不同（如 Magpie UID `65532`、Nowledge Mem UID `10001`）时，裸 `UserNS=keep-id` 只映射宿主当前 UID，容器进程无权写挂载卷。需显式映射目标 UID/GID：
 
 ```ini
 UserNS=keep-id:uid=10001,gid=10001
 ```
+
+镜像 UID 与宿主用户 UID 相同（本机为 `1000`，如 Basalt、DeepSeek Harness、Suwayomi）时可只用 `UserNS=keep-id`。
 
 ## Label 规范
 

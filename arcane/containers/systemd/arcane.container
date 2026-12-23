@@ -24,16 +24,16 @@ Network=traefik.network
 PodmanArgs=--cgroupns=host
 SecurityLabelDisable=true
 
-# Start as root, drop to PUID/PGID; keep-id so the session bus accepts our UID
-User=0:0
-UserNS=keep-id
-Environment=PUID=%U
-Environment=PGID=%G
+# The image's default non-root UID 65532 must map to the host user for the bus, socket and volume.
+UserNS=keep-id:uid=65532,gid=65532
 
 # Podman API (rw: Quadlet listing, auto-update) and user systemd bus (unit start/stop/restart)
 Volume=%t/podman/podman.sock:/var/run/docker.sock
 Volume=%t/bus:%t/bus
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus
+
+# Arcane's update check queries registries.conf mirrors anonymously, so the host needs
+# an anonymous-readable docker.io mirror (dotfiles container.enterprise_mirrors).
 
 # Trust the host CA bundle for outbound calls behind the TLS-intercepting proxy
 Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro

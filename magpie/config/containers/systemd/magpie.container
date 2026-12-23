@@ -17,7 +17,6 @@ Image=ghcr.io/yetone/magpie:latest
 AutoUpdate=registry
 Network=traefik.network
 UserNS=keep-id:uid=65532,gid=65532
-User=65532:65532
 # Nest host config directory (%E/magpie) over the volume root (/config)
 Volume=magpie-data.volume:/config
 Volume=%E/magpie:/config/magpie:Z

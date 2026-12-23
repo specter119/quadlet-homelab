@@ -27,8 +27,8 @@ Network=traefik.network
 NetworkAlias=basalt
 PublishPort=127.0.0.1:8080:8080
 
-# The image runs as uid/gid 1000, so keep-id makes the host-owned data and model mounts usable.
-UserNS=keep-id:uid=1000,gid=1000
+# The image runs as uid/gid 1000; keep-id maps it to the host user for the data/model mounts.
+UserNS=keep-id
 ReadOnly=true
 Tmpfs=/tmp
 DropCapability=ALL
