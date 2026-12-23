@@ -28,6 +28,10 @@ Network=traefik.network
 #   zstd -dc photon-dump-planet-1.0-latest.jsonl.zst | podman run --rm -i --user 0 -v %D/tachyon:/data ghcr.io/marselnenaj/tachyon:0.1 build --dump - --out /data --world
 Volume=%D/tachyon:/data:ro
 
+# Own heap stays ~150 MB; the rest is mmapped shard pages the kernel reclaims under the cap.
+# Upstream benchmarks the full planet at 2 GB with no OOMs.
+PodmanArgs=--memory=2g
+
 # Dozzle group
 Label=dev.dozzle.group=quadlet
 
