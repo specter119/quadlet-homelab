@@ -496,6 +496,24 @@ PostgreSQL 和 Silo 作为共享基础设施，由依赖它们的业务 package 
 
 详见 [docs/quadlet.md](quadlet.md#%E7%BD%91%E7%BB%9C%E6%9E%B6%E6%9E%84)。
 
+## 宿主机进程路由
+
+并非所有服务都运行在 Podman 容器中。host-native 常驻进程（如 Eta）可以通过 File Provider 接入 Traefik：
+
+- 动态配置放在 package 的 `traefik/*.toml`（例如 `eta/traefik/eta.toml`），由 Dotter 渲染 `{{domain}}` 后映射到 `~/.config/traefik/`
+- 上游地址使用 `http://host.containers.internal:8787`：在 rootless Podman 的 `systemd-traefik` 网络中，该名称解析到 pasta 网关 `169.254.1.2`
+- 宿主进程必须监听非回环地址（如 `0.0.0.0:8787`）；只监听 `127.0.0.1` 时，容器内连接会被拒绝
+- 监听非回环地址会启用 Eta 的 token gate（`~/.eta/access-token`，权限 `0600`），这是预期行为
+- 反向代理下需给 `eta-host` 传 `--allow-origin https://eta.{{domain}}`，否则 `/ws` 与 `/machines/connect` 的 WebSocket 升级会因 Origin 不匹配被拒绝；该选项没有对应环境变量，因此在 drop-in 中覆盖 `ExecStart`
+- HTTPS router 只挂 `homelab-internal`，不挂 `compress`，避免压缩中间件干扰流式响应与 WebSocket
+
+```ini
+# eta/systemd/user/io.eta.host.service.d/traefik.conf
+[Service]
+ExecStart=
+ExecStart=%h/.local/share/eta/host/eta-host --host 0.0.0.0 --allow-origin https://eta.{{domain}}
+```
+
 ## 参考
 
 > [!IMPORTANT]
