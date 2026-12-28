@@ -122,12 +122,12 @@ flowchart LR
 
 **刷新**：这里有两份快照，刷新方式不同。
 
-| 快照                                                   | 何时生成                       | 刷新                                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 网络里的 `DNS=`                                        | `dotter deploy`                | 重新部署后，`podman network update --dns-drop <旧> --dns-add <新> systemd-<name>`，或停掉该网络上的容器后 `podman network rm` 再启动；网络单元执行的是 `podman network create --ignore`，只重启单元不会套用新值。用 `podman network inspect` 核对 `network_dns_servers` |
-| rootless netns 的 `resolv.conf`，以及 pasta 的转发目标 | 第一个容器启动、netns 被创建时 | 停掉**全部**容器（含 `http.socket`、`https.socket`，避免 socket 激活把 traefik 提前拉起）后重新启动。宿主机第一个 nameserver 变化后需要这样做                                                                                                                           |
+| 快照                                                                             | 何时生成                       | 刷新                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 网络里的 `DNS=`                                                                  | `dotter deploy`                | 重新部署后，`podman network update --dns-drop <旧> --dns-add <新> systemd-<name>`，或停掉该网络上的容器后 `podman network rm` 再启动；网络单元执行的是 `podman network create --ignore`，只重启单元不会套用新值。用 `podman network inspect` 核对 `network_dns_servers` |
+| rootless netns 的 `resolv.conf`、pasta 的转发目标，以及 netns 的接口、地址和路由 | 第一个容器启动、netns 被创建时 | 停掉**全部**容器（含 `http.socket`、`https.socket`，避免 socket 激活把 traefik 提前拉起）后重新启动。宿主机第一个 nameserver 变化、或 netns 建立时宿主还没有 IPv4 默认路由时需要这样做                                                                                  |
 
-核对 netns 快照：容器运行时执行 `podman unshare --rootless-netns cat /etc/resolv.conf`。没有容器运行时执行它会新建临时 netns，结果不代表实际状态。
+核对 netns 快照：容器运行时执行 `podman unshare --rootless-netns cat /etc/resolv.conf` 和 `podman unshare --rootless-netns ip -4 route`。没有容器运行时执行这些命令会新建临时 netns，结果不代表实际状态。后者应有经物理上联的 `default`；只剩 TUN 网段和容器子网时，所有容器都无法出网，常见表现是容器内 DNS `i/o timeout`。
 
 **示例**：langfuse-web 加入两个网络（被代理 + 栈内部），langfuse-worker 只加入栈内部网络。
 
@@ -192,11 +192,11 @@ systemctl --user restart podman-user-wait-network-online.service
 
 user unit 里写 `After=network-online.target` 不起作用：user manager 里没有这个 target。需要等网络的自定义 user unit 应依赖 `podman-user-wait-network-online.service`，例如 `raft-prepare.service` 和 `deepseek-harness-prepare.service`。
 
-### 本机特例：任一上联网卡即在线
+### 本机特例：任一上联有 IPv4 默认路由即在线
 
-触发条件：原生 `NetworkManager-wait-online` 执行 `nm-online -s`，要等所有 autoconnect 配置收敛（startup complete），一个上联慢就会推迟“在线”。不带 `-s` 的 `nm-online` 只看 NM 全局状态，本机开机时 NM 在上联激活前就因 `lo`、`virbr0`、`Meta` 等外部设备进入过 `CONNECTED_LOCAL`，不能代表上联在线。
+触发条件：原生 `NetworkManager-wait-online` 执行 `nm-online -s`，要等所有 autoconnect 配置收敛（startup complete），一个上联慢就会推迟“在线”。不带 `-s` 的 `nm-online` 只看 NM 全局状态，本机开机时 NM 在上联激活前就因 `lo`、`virbr0`、`Meta` 等外部设备进入过 `CONNECTED_LOCAL`，不能代表上联在线。设备状态 `connected` 也不够：任一地址族就绪即算 `connected`，IPv6 可能比 DHCPv4 早到。pasta 只在启动时复制一次宿主机路由，此时没有 IPv4 默认路由，netns 就一直无法出网。
 
-适用边界：有多个上联、任意一个连上即可的主机。
+适用边界：有多个上联、任意一个拿到 IPv4 默认路由即可的主机。纯 IPv6 网络会一直等到超时。
 
 > [!IMPORTANT]
 > 下面的 `enp1s0`、`wlp3s0` 只是示例，对应作者本机的有线和无线物理网卡。使用时必须先用 `nmcli -t -f DEVICE,TYPE,STATE device status` 查看自己的物理设备（`ethernet` / `wifi`），再替换正则里的设备名；上联变化（换网卡、新增 USB 网卡）时同步修改。
@@ -205,10 +205,10 @@ user unit 里写 `After=network-online.target` 不起作用：user manager 里�
 sudo install -d /etc/systemd/system/NetworkManager-wait-online.service.d
 sudo tee /etc/systemd/system/NetworkManager-wait-online.service.d/10-any-uplink.conf > /dev/null << 'EOF'
 # Only the listed uplinks count; loopback, bridges and tunnels (lo, virbr0, Meta, tailscale0) are ignored on purpose.
+# NM reports "connected" once either address family is up, but pasta copies routes only once at startup.
 [Service]
-Environment=LC_ALL=C
 ExecStart=
-ExecStart=/bin/sh -c 'until /usr/bin/nmcli -t -f DEVICE,STATE device status 2>/dev/null | grep -qxE "(enp1s0|wlp3s0):connected"; do sleep 0.5; done'
+ExecStart=/bin/sh -c 'until /usr/bin/ip -4 route show default | grep -qwE "dev (enp1s0|wlp3s0)"; do sleep 0.5; done'
 TimeoutStartSec=60s
 EOF
 
@@ -216,9 +216,9 @@ sudo systemctl daemon-reload
 sudo systemctl restart NetworkManager-wait-online.service
 ```
 
-- `LC_ALL=C` 固定 `nmcli` 的输出语言；`grep -x` 要求整行匹配，所以 `connected (externally)` 不会命中。
+- `ip -4 route show default` 只查主路由表，mihomo TUN 策略路由表里的默认路由不会命中；`grep -w` 按整词匹配网卡名。
 - `TimeoutStartSec=60s` 必须保留：替换 `ExecStart` 后，`NM_ONLINE_TIMEOUT` 不再生效，而 oneshot 默认没有启动超时。没有它，无上联的开机会让 wait-online 一直挂着，`network-online.target` 永远不激活。
-- 超时后 wait-online 会出现在 `systemctl --failed` 里，这是预期行为。target 仍会经 `Wants=` 激活，podman 的 90s 等待能通过。
+- 超时后 wait-online 会出现在 `systemctl --failed` 里，这是预期行为。target 仍会经 `Wants=` 激活，podman 的 90s 等待能通过。此时启动的容器可能拿不到默认路由，且网络恢复后不会自愈，按上文「刷新」停掉全部容器后重新启动。
 
 > [!WARNING]
 > `ExecStart` 必须保持单行。从聊天或网页复制时被断行，systemd 会报 `Unbalanced quoting, ignoring` 并丢掉这行，wait-online 变成 `LoadState=bad-setting`。
@@ -231,7 +231,7 @@ systemctl show -p LoadState NetworkManager-wait-online.service    # 必须是 lo
 systemctl --user is-active podman-user-wait-network-online.service
 ```
 
-重启后，`systemctl show -p ActiveEnterTimestamp network-online.target` 应接近首个上联网卡激活的时间。
+重启后，`systemctl show -p ActiveEnterTimestamp network-online.target` 应接近首个物理上联出现 IPv4 默认路由的时间，且早于 `journalctl -b` 中 `rootless-netns-*.scope` 的启动时间。
 
 参考：
 
