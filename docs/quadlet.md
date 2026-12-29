@@ -517,13 +517,17 @@ specifier：`%E` = `~/.config`，`%D` = `~/.local/share`，`%C` = `~/.cache`，`
 
 ### 企业 MITM 代理：复用宿主 CA bundle
 
-容器不信任公司代理重签用的根证书时会拒绝 HTTPS（精简镜像典型报 `self-signed certificate in certificate chain`）。可挂载宿主已更新的 CA bundle，前提是两端路径存在、且应用读取该信任库：
+容器不信任公司代理重签用的根证书时会拒绝 HTTPS（精简镜像典型报 `self-signed certificate in certificate chain`）。可挂载宿主已更新的 CA bundle，前提是两端路径存在、且应用读取该信任库。
+
+只有公司代理后的主机需要它，所以所有这类挂载都由共享变量 `corporate_ca` 控制（默认 `false`）。公司主机在 `.dotter/local.toml` 的 `[variables]` 里写 `corporate_ca = true`：
 
 ```ini
+{{#if corporate_ca}}
 Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+{{/if}}
 ```
 
-- 例子里的 `:ro` 只能防写，不决定 SELinux 读取权限；宿主启用 SELinux 时需另行确认容器能读到该文件（本仓库 `magpie`、`raft-server` 用 `:ro,Z`，`nowledge-mem` 只用 `:ro`）。重标记系统证书这类宿主文件有代价，只在确实需要时加。
+- 例子里的 `:ro` 只能防写，不决定 SELinux 读取权限；宿主启用 SELinux 时需另行确认容器能读到该文件。不要加 `,Z`：它会重标记宿主的系统证书，多个容器共用时还会互相抢占标签。
 - 单文件 bind 会固定在 inode 上；`update-ca-certificates` 替换文件后，运行中的容器仍看到旧内容，需要重启容器。
 - 不要为此改宿主全局环境（会污染其他 CLI）。路径覆盖只对目标容器设置，且要用该运行时认可的变量：`SSL_CERT_FILE`、Node 的 `NODE_EXTRA_CA_CERTS` 等；运行时本来就读默认路径时不需要设。
 

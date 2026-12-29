@@ -22,8 +22,10 @@ Network=traefik.network
 # Podman socket for container discovery
 Volume=%t/podman/podman.sock:/var/run/docker.sock:ro
 
+{{#if corporate_ca}}
 # Trust the host CA bundle so Dozzle Cloud token exchange works behind a TLS-intercepting proxy
 Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+{{/if}}
 
 # Settings and Dozzle Cloud pairing (cloud.yml) live in /data
 Volume=dozzle-data.volume:/data
