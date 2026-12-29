@@ -4,11 +4,6 @@ PartOf=mlflow.target
 Requires=postgres.service mlflow-initdb.service silo.service mlflow-s3-init.service
 After=postgres.service mlflow-initdb.service silo.service mlflow-s3-init.service
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Restart=always
 

@@ -5,11 +5,6 @@ After=traefik.service podman.socket
 Wants=traefik.service
 Requires=podman.socket
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Restart=always
 TimeoutStartSec=15min
@@ -34,11 +29,6 @@ Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus
 
 # Arcane's update check queries registries.conf mirrors anonymously, so the host needs
 # an anonymous-readable docker.io mirror (dotfiles container.enterprise_mirrors).
-
-{{#if corporate_ca}}
-# Trust the host CA bundle for outbound calls behind the TLS-intercepting proxy
-Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
-{{/if}}
 
 Volume=arcane-data.volume:/app/data
 Secret=arcane-encryption-key,type=env,target=ARCANE_ENCRYPTION_KEY

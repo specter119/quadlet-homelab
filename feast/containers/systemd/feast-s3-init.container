@@ -3,11 +3,6 @@ Description=Feast S3 Bucket and Credentials Init (Silo)
 After=silo.service
 Requires=silo.service
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Type=oneshot
 RemainAfterExit=yes

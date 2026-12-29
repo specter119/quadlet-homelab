@@ -4,11 +4,6 @@ PartOf=feast.target
 Requires=silo.service feast-s3-init.service
 After=silo.service feast-s3-init.service
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Restart=always
 

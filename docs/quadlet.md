@@ -140,7 +140,7 @@ Quadlet 文件由 generator 生成，**不能用 `systemctl enable`**。
 
 rootless Quadlet 会隐式加上 `Wants=` / `After=podman-user-wait-network-online.service`（见 `man podman-systemd.unit` 的 “Implicit network dependencies”）。该 unit 每 0.5s 用 `systemctl is-active network-online.target` 轮询 **system** 级 target，90s 超时；超时不会阻止容器启动，但每个依赖它的 unit 都会被多推迟 90s。
 
-rootful Quadlet 直接依赖 `network-online.target`，所以只有 rootless 需要下面的宿主机前置。WSL 见[单容器服务模板](#%E5%8D%95%E5%AE%B9%E5%99%A8%E6%9C%8D%E5%8A%A1%E6%A8%A1%E6%9D%BF)里的 `DefaultDependencies=false`。
+rootful Quadlet 直接依赖 `network-online.target`，所以只有 rootless 需要下面的宿主机前置。WSL 改为关闭这项隐式依赖，见 [WSL 共享 drop-in](#wsl-%E5%85%B1%E4%BA%AB-drop-in)。
 
 ```mermaid
 flowchart LR
@@ -245,12 +245,6 @@ Description=<Service Description>
 After=traefik.service
 Wants=traefik.service
 
-# WSL 环境：禁用网络依赖，避免启动超时
-\{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-\{{/if}}
 [Service]
 Restart=always
 
@@ -258,9 +252,6 @@ Restart=always
 \{{#if (command_success "timedatectl show -p Timezone --value")}}
 Environment=TZ=\{{command_output "timedatectl show -p Timezone --value"}}
 \{{/if}}
-# WSL 的 DNS 上游对无数据 AAAA 返回畸形 EDNS 响应，aardvark-dns 丢弃后 Go 1.26+
-# 会等满 10 秒；临时关闭 Go 解析器的 EDNS0，上游修复后移除
-Environment=GODEBUG=netedns0=0
 Image=<image>
 # AutoUpdate=registry
 Network=traefik.network
@@ -295,12 +286,11 @@ WantedBy=default.target
 
 - `<service>`: 服务名，如 `dozzle`, `silverbullet`
 - `<port>`: 容器内部端口，如 `8080`, `3000`
-- `DefaultDependencies=false`: 仅在 WSL 环境下添加，禁用 Quadlet 默认的网络依赖避免启动超时
-- `GODEBUG=netedns0=0`: 临时规避 WSL 的 DNS 转发对无数据 AAAA 返回畸形 EDNS 响应、导致 Go 1.26+ 解析每次等待 10 秒的问题；上游修复后移除
 - `domain`: Dotter 共享变量，默认值与本机覆盖规则见 [docs/dotter.md](dotter.md)
 - `autostart_services`: 单容器服务的自启动列表，在 `.dotter/local.toml` 的 `[variables]` 中设置，使用自定义 `contains` helper 判断；多组件栈不读此变量，见下文 Target
 - `redir-https@file`, `compress@file`: 引用 `middlewares.toml` 中定义的共享中间件
 - `noop@internal`: Traefik 内置空服务，用于重定向场景
+- WSL 不需要在 unit 里写任何条件，见 [WSL 共享 drop-in](#wsl-%E5%85%B1%E4%BA%AB-drop-in)
 
 **可选配置**：
 
@@ -308,6 +298,16 @@ WantedBy=default.target
 - 带迁移 oneshot 的栈（如 Superset）把 `Pull=newer` 放在迁移单元上，重启整个 target 升级，迁移和应用用同一个镜像。`Pull=newer` 和 `AutoUpdate=` 不要同时用，前者会把回滚掉的镜像重新拉回来。
 
 在 `local.toml` 启用 `podman-auto-update` package 即开启 Podman 的每日更新 timer；`podman auto-update --dry-run` 查看待更新容器，`systemctl --user start podman-auto-update.service` 立即执行。在 Web 界面重启 Quadlet 服务或触发 Podman auto-update 用 Arcane，它经 systemd 和 Podman API 操作，自带的更新器会跳过 Quadlet 容器；Docker 兼容 API（如 Dozzle 的按钮）会绕开 unit，见 [podman#28589](https://github.com/podman-container-tools/podman/issues/28589)。
+
+## WSL 共享 drop-in
+
+WSL 的差异放在 `quadlet-common/wsl/`，由 `.dotter/global.toml` 的一条目录映射整体部署到 `~/.config/containers/systemd/`，非 WSL 主机不部署。新增服务不用改任何东西。
+
+- `{container,network,volume}.d/10-wsl.conf`: `[Quadlet]` 段的 `DefaultDependencies=false`，禁用 Quadlet 默认的网络依赖避免启动超时。顶层 `<类型>.d/` 对当前用户的所有 Quadlet 生效，包括其他仓库部署的
+- `<service>.container.d/20-go-edns.conf`: WSL 的 DNS 转发对无数据 AAAA 返回畸形 EDNS 响应，aardvark-dns 丢弃后 Go 1.26+ 解析每次等满 10 秒。受影响的 Go 服务在 `[Container]` 段写 `Environment=GODEBUG=netedns0=0` 临时规避（示例见 `magpie`）；上游修复后移除
+
+> [!WARNING]
+> 服务目录里的 drop-in 不要命名为 `10-wsl.conf`：`<service>.container.d/` 里的同名文件会整个盖掉 `container.d/10-wsl.conf`。
 
 ## GPU 注入
 
@@ -519,12 +519,11 @@ specifier：`%E` = `~/.config`，`%D` = `~/.local/share`，`%C` = `~/.cache`，`
 
 容器不信任公司代理重签用的根证书时会拒绝 HTTPS（精简镜像典型报 `self-signed certificate in certificate chain`）。可挂载宿主已更新的 CA bundle，前提是两端路径存在、且应用读取该信任库。
 
-只有公司代理后的主机需要它，所以所有这类挂载都由共享变量 `corporate_ca` 控制（默认 `false`）。公司主机在 `.dotter/local.toml` 的 `[variables]` 里写 `corporate_ca = true`：
+只有公司代理后的主机需要它，所以挂载不写进 unit，而是放在 `quadlet-common/corporate-ca/<service>.container.d/10-corporate-ca.conf`，整个目录仅在共享变量 `corporate_ca` 为真时部署（默认 `false`）。公司主机在 `.dotter/local.toml` 的 `[variables]` 里写 `corporate_ca = true`。新服务需要时只加这一个文件：
 
 ```ini
-{{#if corporate_ca}}
+[Container]
 Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
-{{/if}}
 ```
 
 - 例子里的 `:ro` 只能防写，不决定 SELinux 读取权限；宿主启用 SELinux 时需另行确认容器能读到该文件。不要加 `,Z`：它会重标记宿主的系统证书，多个容器共用时还会互相抢占标签。

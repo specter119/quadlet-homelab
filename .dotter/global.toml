@@ -3,6 +3,9 @@ contains = ".dotter/helpers/contains.rhai"
 
 [traefik.files]
 traefik = '~/.config'
+# Host-wide quadlet drop-ins shared by all services, deployed only when the condition holds.
+'quadlet-common/wsl' = { target = '~/.config/containers/systemd', type = 'symbolic', if = '(command_success "uname -r | grep -qi wsl")' }
+'quadlet-common/corporate-ca' = { target = '~/.config/containers/systemd', type = 'symbolic', if = 'corporate_ca' }
 
 [traefik.files.'traefik/traefik']
 target = '~/.config/traefik'

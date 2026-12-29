@@ -1,11 +1,6 @@
 [Unit]
 Description=Shared S3-compatible Object Storage (Silo)
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Restart=always
 TimeoutStartSec=5min

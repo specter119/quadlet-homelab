@@ -4,11 +4,6 @@ PartOf=langfuse.target
 Requires=postgres.service langfuse-initdb.service silo.service langfuse-s3-init.service langfuse-redis.service langfuse-clickhouse.service
 After=postgres.service langfuse-initdb.service silo.service langfuse-s3-init.service langfuse-redis.service langfuse-clickhouse.service
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Restart=always
 

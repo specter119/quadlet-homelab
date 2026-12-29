@@ -1,9 +1,5 @@
 [Unit]
 Description=Shared S3-compatible Storage (Garage)
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-{{/if}}
 [Service]
 ExecStartPre=/bin/sh -c 'if [ ! -s %h/.local/share/containers/storage/volumes/systemd-garage-meta/_data/.rpc_secret ]; then umask 077; podman secret inspect garage-rpc-secret --showsecret --format "\{{.SecretData}}" > %h/.local/share/containers/storage/volumes/systemd-garage-meta/_data/.rpc_secret; fi'
 Restart=always

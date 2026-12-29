@@ -4,11 +4,6 @@ After=traefik.service deepseek-harness-prepare.service
 Wants=traefik.service
 Requires=deepseek-harness-prepare.service
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Restart=always
 ExecStartPre=/usr/bin/mkdir -p %D/dsh/workspace

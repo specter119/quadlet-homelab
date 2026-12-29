@@ -5,11 +5,6 @@ After=traefik.service lunatv-kvrocks.service
 Wants=traefik.service
 Requires=lunatv-kvrocks.service
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Restart=always
 

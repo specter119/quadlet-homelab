@@ -5,11 +5,6 @@ PartOf=raft.target
 After=postgres.service
 Requires=postgres.service
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Restart=always
 # Cold start pulls a ~2.9GB image and initializes embedded meta (SQLite) + state (LocalFs)

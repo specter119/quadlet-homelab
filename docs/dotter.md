@@ -30,6 +30,7 @@ log-notify = '~/.config'                          # 整包：systemd/ 等子目�
 只在某个 package 被选中或某个变量已设置时才应存在的配置，不要放进无条件路径：**条件部署优先于条件上下文**。
 
 - **条件部署（首选）**：把条件部分放到目标工具读取的 drop-in / include 位置（`environment.d/`、`<unit>.d/`、`config.d/`、`*.d/`），基础文件不含条件。本仓库的条件通常就是「某个业务 package 被选中」，所以 drop-in 直接放在该业务 package 内，package 本身就是条件；示例见 raft 的 `{silo,postgres}.container.d/raft.conf`。
+- **共享宿主条件**：由宿主环境或共享变量决定、且涉及多个服务的条件，放 `quadlet-common/<条件>/`，每个条件在 `[traefik.files]` 里一条带 `if` 的目录映射（现有 `wsl`、`corporate-ca`）。因此使用本仓库的主机必须启用 `traefik`。条件变为假后重新部署即移除这些文件。细节见 [docs/quadlet.md](quadlet.md#wsl-%E5%85%B1%E4%BA%AB-drop-in)。
 - **条件上下文（兜底）**：在模板里写 `#if`，只用于没有 drop-in 的单文件，例如 unit 的 `[Install]` 段按 `autostart_services` 变量启用。
 - 判断 package 是否启用只用 `dotter.packages.<name>`，不要用 `depends`；`command_success` 只探测宿主环境（如 WSL），不判断 package。
 

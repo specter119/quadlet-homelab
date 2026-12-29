@@ -4,11 +4,6 @@ PartOf=omnivore.target
 Requires=postgres.service silo.service omnivore-s3-init.service omnivore-redis.service omnivore-migrate.service
 After=postgres.service silo.service omnivore-s3-init.service omnivore-redis.service omnivore-migrate.service
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Restart=always
 

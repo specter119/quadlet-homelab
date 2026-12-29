@@ -4,11 +4,6 @@ PartOf=multica.target
 After=postgres.service
 Requires=postgres.service
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 Type=oneshot
 RemainAfterExit=yes

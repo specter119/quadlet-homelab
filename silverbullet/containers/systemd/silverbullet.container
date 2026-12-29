@@ -3,11 +3,6 @@ Description=SilverBullet - Personal Knowledge Management
 After=traefik.service
 Wants=traefik.service
 
-{{#if (command_success "uname -r | grep -qi wsl")}}
-[Quadlet]
-DefaultDependencies=false
-
-{{/if}}
 [Service]
 ExecStartPre=/usr/bin/mkdir -p %D/silverbullet
 Restart=always
