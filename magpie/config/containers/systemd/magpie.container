@@ -24,6 +24,9 @@ Volume=%E/magpie:/config/magpie:Z
 # HTTPS call (plugin market list, bun download, models.dev) fails TLS verify.
 # Reuse the host's updated CA bundle for the files SSL_CERT_FILE points at.
 Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro,Z
+# WSL DNS sends malformed EDNS replies to NODATA AAAA queries and Go 1.26+
+# stalls 10s per lookup; disable EDNS0 in Go's resolver.
+Environment=GODEBUG=netedns0=0
 Environment=MAGPIE_ADDR=0.0.0.0:3425
 # Only changes the addresses the UI shows and copies (plugin MCP URLs etc.);
 # the gateway still binds and registers plugins on MAGPIE_ADDR.

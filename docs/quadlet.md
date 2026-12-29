@@ -258,6 +258,9 @@ Restart=always
 \{{#if (command_success "timedatectl show -p Timezone --value")}}
 Environment=TZ=\{{command_output "timedatectl show -p Timezone --value"}}
 \{{/if}}
+# WSL 的 DNS 上游对无数据 AAAA 返回畸形 EDNS 响应，aardvark-dns 丢弃后 Go 1.26+
+# 会等满 10 秒；临时关闭 Go 解析器的 EDNS0，上游修复后移除
+Environment=GODEBUG=netedns0=0
 Image=<image>
 # AutoUpdate=registry
 Network=traefik.network
@@ -293,6 +296,7 @@ WantedBy=default.target
 - `<service>`: 服务名，如 `dozzle`, `silverbullet`
 - `<port>`: 容器内部端口，如 `8080`, `3000`
 - `DefaultDependencies=false`: 仅在 WSL 环境下添加，禁用 Quadlet 默认的网络依赖避免启动超时
+- `GODEBUG=netedns0=0`: 临时规避 WSL 的 DNS 转发对无数据 AAAA 返回畸形 EDNS 响应、导致 Go 1.26+ 解析每次等待 10 秒的问题；上游修复后移除
 - `domain`: Dotter 共享变量，默认值与本机覆盖规则见 [docs/dotter.md](dotter.md)
 - `autostart_services`: 单容器服务的自启动列表，在 `.dotter/local.toml` 的 `[variables]` 中设置，使用自定义 `contains` helper 判断；多组件栈不读此变量，见下文 Target
 - `redir-https@file`, `compress@file`: 引用 `middlewares.toml` 中定义的共享中间件
